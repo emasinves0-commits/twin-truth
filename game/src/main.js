@@ -1,8 +1,9 @@
 // main.js — Twin Truth boot and input. Owns the screen state machine
-// (title → playing → end), the per-round countdown timer, keyboard shortcuts,
-// and best-score persistence. All rules live in engine.js; all drawing in render.js.
+// (title → playing → end), the per-round countdown timer, letter-rack taps,
+// keyboard shortcuts, and best-score persistence. All rules live in engine.js;
+// all drawing in render.js.
 
-import { newGame, applyGuess, applyHint, applySkip, applyTimeout, advance } from "./engine.js";
+import { newGame, applyGuess, applyHint, applyLock, applySkip, applyTimeout, advance, currentPuzzle } from "./engine.js";
 import { renderTitle, renderPlay, renderEnd } from "./render.js";
 import { stagePlay, stageEnd } from "./shots.js";
 import { playKey, playPartial, playSolved, playWrong, playTick, playGameOver } from "./audio.js";
@@ -89,7 +90,20 @@ const handlers = {
     handlers.onPlay();
   },
   onType(value) {
-    typed = value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 14);
+    typed = value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, currentPuzzle(game).word.length);
+    playKey();
+    showPlay();
+  },
+  onRackTap(letter) {
+    if (!game || game.phase !== "playing") return;
+    if (typed.length >= currentPuzzle(game).word.length) return;
+    typed += letter;
+    playKey();
+    showPlay();
+  },
+  onRemoveAt(index) {
+    if (!game || game.phase !== "playing") return;
+    typed = typed.slice(0, index) + typed.slice(index + 1);
     playKey();
     showPlay();
   },
@@ -97,8 +111,13 @@ const handlers = {
     if (!game || game.phase !== "playing") return;
     const verdict = applyGuess(game, typed);
     if (verdict.kind === "both") { playSolved(); typed = ""; }
-    else if (verdict.kind === "one") { playPartial(); }
-    else if (verdict.kind === "none") { playWrong(); }
+    else if (verdict.kind === "one") { playPartial(); typed = ""; }
+    else if (verdict.kind === "none") { playWrong(); typed = ""; }
+    showPlay();
+  },
+  onLock(side) {
+    if (!game || game.phase !== "playing") return;
+    if (applyLock(game, side)) playPartial();
     showPlay();
   },
   onHint() {
