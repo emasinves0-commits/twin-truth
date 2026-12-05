@@ -31,31 +31,31 @@ export function prepareShot(controls, { shot, seed }) {
   }
 
   if (shot === 'cover') {
-    // Mid-run, tier 2: START built, letters 1 + 5 doomed, TAR survives.
+    // Mid-run, tier 1: START built, letter 1 doomed, TART survives and
+    // fits the clue "a small pie" — all three checklist lines green.
     controls.newRun(seed);
-    const entry = findEntry(2, 'START', '[[1,5]]');
-    controls.forceRound(5, entry, buildRack(entry, makeRng(seed + 50)));
+    const entry = findEntry(1, 'START', '[[1]]');
+    controls.forceRound(3, entry, buildRack(entry, makeRng(seed + 50)));
     controls.setHistory([
-      { kind: 'locked', word: 'PLANE', survivors: ['LANE'], points: 110 },
-      { kind: 'locked', word: 'HEART', survivors: ['HEAR'], points: 128 },
-      { kind: 'locked', word: 'STONE', survivors: ['TONE'], points: 104 },
-      { kind: 'strike', word: 'GLASS', survivors: [], points: 0 },
+      { kind: 'locked', word: 'PLANE', survivors: ['LANE'], points: 51, clue: 'a narrow road' },
+      { kind: 'locked', word: 'HEART', survivors: ['HEAR'], points: 77, clue: 'to listen' },
     ]);
-    controls.setVitals({ score: 342, strikes: 1, skipsLeft: 2, streak: 2, secondsLeft: 18, sack: ['P', 'T', 'S'] });
+    controls.setVitals({ score: 128, strikes: 0, skipsLeft: 2, streak: 2, secondsLeft: 18, sack: ['P', 'T'] });
     controls.setWord('START');
-    controls.setMessage('Letter 1 and letter 5 are marked. TAR survives — lock it in?');
+    controls.setMessage('Letter 1 is marked. TART survives — and it fits the clue. Lock it in?');
     controls.showPlay();
     return;
   }
 
   if (shot === 'chain') {
-    // Round 7, a chain: START -> TART -> ART, every stage a real word.
+    // Round 7, a chain: START -> TART -> ART, every stage a real word
+    // and the last one fits the clue "paintings and sculpture".
     controls.newRun(seed);
     const entry = findEntry(3, 'START', '[[1],[1]]');
     controls.forceRound(7, entry, buildRack(entry, makeRng(seed + 70)));
-    controls.setVitals({ score: 618, strikes: 0, skipsLeft: 1, streak: 3, secondsLeft: 22, sack: ['P', 'T', 'S', 'H', 'O'] });
+    controls.setVitals({ score: 402, strikes: 0, skipsLeft: 1, streak: 3, secondsLeft: 22, sack: ['P', 'T', 'S', 'H', 'O'] });
     controls.setWord('START');
-    controls.setMessage('A chain vault: the thief steals, then steals again from the survivor.');
+    controls.setMessage('A chain vault: the thief steals, then steals again. The last survivor must fit the clue.');
     controls.showPlay();
     return;
   }
@@ -63,16 +63,16 @@ export function prepareShot(controls, { shot, seed }) {
   if (shot === 'end') {
     controls.newRun(seed);
     const history = [
-      { kind: 'locked', word: 'PLANE', survivors: ['LANE'], points: 112 },
-      { kind: 'locked', word: 'HEART', survivors: ['HEAR'], points: 126 },
-      { kind: 'locked', word: 'STONE', survivors: ['TONE'], points: 118 },
-      { kind: 'locked', word: 'START', survivors: ['TAR'], points: 132 },
-      { kind: 'locked', word: 'COAST', survivors: ['CAT'], points: 124 },
+      { kind: 'locked', word: 'PLANE', survivors: ['LANE'], points: 51, clue: 'a narrow road' },
+      { kind: 'locked', word: 'HEART', survivors: ['HEAR'], points: 77, clue: 'to listen' },
+      { kind: 'locked', word: 'STONE', survivors: ['TONE'], points: 98, clue: 'a musical sound' },
+      { kind: 'locked', word: 'START', survivors: ['TAR'], points: 104, clue: 'black sticky road stuff' },
+      { kind: 'locked', word: 'COAST', survivors: ['CAT'], points: 96, clue: 'a pet that meows' },
       { kind: 'strike', word: 'GLASS', survivors: [], points: 0 },
-      { kind: 'locked', word: 'START', survivors: ['TART', 'ART'], points: 188 },
-      { kind: 'locked', word: 'PLANET', survivors: ['PLANE', 'LANE'], points: 214 },
-      { kind: 'locked', word: 'STARTS', survivors: ['TART', 'ART'], points: 206 },
-      { kind: 'locked', word: 'BRAINS', survivors: ['RAIN', 'RAN'], points: 198 },
+      { kind: 'locked', word: 'START', survivors: ['TART', 'ART'], points: 54, clue: 'paintings and sculpture' },
+      { kind: 'locked', word: 'PLANET', survivors: ['PLANE', 'LANE'], points: 86, clue: 'a narrow road' },
+      { kind: 'locked', word: 'STARTS', survivors: ['TART', 'ART'], points: 106, clue: 'paintings and sculpture' },
+      { kind: 'locked', word: 'BRAINS', survivors: ['RAIN', 'RAN'], points: 118, clue: 'moved fast on foot' },
     ];
     const score = history.reduce((sum, entry) => sum + entry.points, 0);
     controls.setHistory(history);
