@@ -1,6 +1,8 @@
 /* styles.css — the vault look: deep navy dark, a spotlight from above,
-   brass fittings, and cream card tiles that stay readable at thumbnail
-   size. Everything is sized in rem so the whole stage scales cleanly. */
+   and tiles struck from dark engraved brass — riveted corners, bright
+   cut letters, face values in the corner — so nothing on screen reads
+   as a paper word-game tile. Survivors are emerald glass. Everything
+   is sized in rem so the whole stage scales cleanly. */
 
 :root {
   --navy-0: #070d1f;
@@ -41,7 +43,7 @@ body.alarm #spotlight {
 #stage {
   max-width: 1020px;
   margin: 0 auto;
-  padding: 18px 24px 24px;
+  padding: 8px 24px 14px;
   position: relative;
 }
 
@@ -51,7 +53,7 @@ body.alarm #spotlight {
 
 #masthead h1 {
   margin: 0;
-  font-size: 3.4rem;
+  font-size: 2.45rem;
   letter-spacing: 0.14em;
   color: var(--brass-bright);
   text-shadow: 0 2px 0 #7a5c1e, 0 6px 22px rgba(0, 0, 0, 0.6);
@@ -77,7 +79,7 @@ body.alarm #spotlight {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .hud-cell {
@@ -154,10 +156,10 @@ body.alarm #spotlight {
   border: 2px solid var(--red);
   border-radius: 12px;
   color: #ffd7d9;
-  font-size: 1.7rem;
+  font-size: 1.45rem;
   font-weight: bold;
   letter-spacing: 0.12em;
-  padding: 10px;
+  padding: 8px;
   text-align: center;
 }
 
@@ -193,8 +195,9 @@ body.alarm #spotlight {
   justify-content: center;
   width: 24px;
   height: 24px;
-  background: var(--cream);
-  color: var(--ink);
+  background: linear-gradient(160deg, #4a3a1c, #2e2410 60%, #3d2f16);
+  color: var(--brass-bright);
+  border: 1px solid #8a6d2f;
   border-radius: 5px;
   font-weight: bold;
   font-size: 0.95rem;
@@ -203,35 +206,105 @@ body.alarm #spotlight {
 
 .sack-empty { color: var(--cream-dim); font-size: 0.85rem; font-style: italic; }
 
+/* ---- clue card ---- */
+
+#clue-card {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: linear-gradient(180deg, rgba(22, 35, 74, 0.95), rgba(10, 18, 40, 0.95));
+  border: 2px solid var(--brass);
+  border-left: 8px solid var(--green);
+  border-radius: 12px;
+  padding: 7px 18px;
+  text-align: center;
+}
+
+#clue-label {
+  font-size: 0.78rem;
+  font-weight: bold;
+  letter-spacing: 0.22em;
+  color: var(--brass);
+  white-space: nowrap;
+}
+
+#clue-text {
+  font-size: 1.55rem;
+  font-weight: bold;
+  font-style: italic;
+  color: var(--cream);
+}
+
 /* ---- tiles ---- */
 
-#word-zone { margin-top: 16px; text-align: center; min-height: 96px; }
+#word-zone { margin-top: 8px; text-align: center; min-height: 68px; }
 
 #word-tiles {
   display: flex;
   justify-content: center;
   gap: 8px;
-  min-height: 76px;
+  min-height: 68px;
 }
 
+/* Dark engraved brass: a struck-metal gradient, rivets in the four
+   corners (radial dots), and a bright letter cut into the face. */
 .tile {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 76px;
-  background: linear-gradient(180deg, #fff8e6, var(--cream) 55%, var(--cream-dim));
-  color: var(--ink);
-  border: 2px solid var(--brass);
+  width: 60px;
+  height: 68px;
+  background:
+    radial-gradient(circle 3px at 7px 7px, #d9b45f 40%, #5a4517 75%, transparent 76%),
+    radial-gradient(circle 3px at calc(100% - 7px) 7px, #d9b45f 40%, #5a4517 75%, transparent 76%),
+    radial-gradient(circle 3px at 7px calc(100% - 7px), #d9b45f 40%, #5a4517 75%, transparent 76%),
+    radial-gradient(circle 3px at calc(100% - 7px) calc(100% - 7px), #d9b45f 40%, #5a4517 75%, transparent 76%),
+    linear-gradient(160deg, #57451f 0%, #33270f 48%, #463614 72%, #241a08 100%);
+  color: var(--brass-bright);
+  border: 2px solid #8a6d2f;
   border-radius: 10px;
-  font-size: 2.2rem;
+  font-size: 2rem;
   font-weight: bold;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 8px 16px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.75), 0 -1px 0 rgba(255, 232, 170, 0.3), 0 0 10px rgba(240, 205, 122, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 170, 0.25), inset 0 -3px 6px rgba(0, 0, 0, 0.55), 0 4px 0 rgba(0, 0, 0, 0.45), 0 8px 16px rgba(0, 0, 0, 0.35);
   user-select: none;
 }
 
-.tile.small { width: 44px; height: 52px; font-size: 1.5rem; border-radius: 8px; }
+.tile.small { width: 42px; height: 50px; font-size: 1.4rem; border-radius: 8px; }
+
+.tile-letter { line-height: 1; }
+
+.tile-value {
+  position: absolute;
+  right: 5px;
+  bottom: 3px;
+  font-size: 0.68rem;
+  font-weight: bold;
+  color: rgba(240, 205, 122, 0.85);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+.tile.small .tile-value { font-size: 0.55rem; right: 3px; bottom: 2px; }
+
+/* Survivor tiles: emerald glass — translucent green with a bright rim,
+   so what survives never looks like what was played. */
+.tile.survivor-tile {
+  background:
+    radial-gradient(circle 2.5px at 6px 6px, rgba(216, 255, 233, 0.8) 40%, rgba(20, 90, 55, 0.7) 75%, transparent 76%),
+    radial-gradient(circle 2.5px at calc(100% - 6px) 6px, rgba(216, 255, 233, 0.8) 40%, rgba(20, 90, 55, 0.7) 75%, transparent 76%),
+    radial-gradient(circle 2.5px at 6px calc(100% - 6px), rgba(216, 255, 233, 0.8) 40%, rgba(20, 90, 55, 0.7) 75%, transparent 76%),
+    radial-gradient(circle 2.5px at calc(100% - 6px) calc(100% - 6px), rgba(216, 255, 233, 0.8) 40%, rgba(20, 90, 55, 0.7) 75%, transparent 76%),
+    linear-gradient(160deg, rgba(61, 214, 140, 0.42) 0%, rgba(16, 80, 48, 0.55) 55%, rgba(61, 214, 140, 0.28) 100%);
+  color: #d8ffe9;
+  border-color: var(--green);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6), 0 0 10px rgba(61, 214, 140, 0.45);
+  box-shadow: inset 0 1px 0 rgba(216, 255, 233, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.4), 0 4px 0 rgba(0, 0, 0, 0.45);
+}
+
+.tile.survivor-tile .tile-value { color: rgba(216, 255, 233, 0.85); }
 
 /* The thief's mark: a red slash across a doomed letter. */
 .tile.stolen::after {
@@ -247,7 +320,7 @@ body.alarm #spotlight {
   box-shadow: 0 0 6px rgba(229, 72, 77, 0.8);
 }
 
-.tile.stolen { color: #8a4a4d; }
+.tile.stolen { color: #c98a7a; }
 
 .word-empty {
   color: var(--cream-dim);
@@ -256,20 +329,27 @@ body.alarm #spotlight {
   align-self: center;
 }
 
-.verdict { font-size: 1.15rem; font-weight: bold; margin-top: 6px; min-height: 1.4em; }
-.verdict.ok { color: var(--green); }
-.verdict.bad { color: var(--red); }
-
 /* ---- survivor preview ---- */
 
-#preview-zone { text-align: center; margin-top: 4px; min-height: 118px; }
+#preview-zone { text-align: center; margin-top: 4px; min-height: 168px; }
+
+#feedback-lines { margin-top: 8px; }
+
+.feedback-line {
+  font-size: 1.08rem;
+  font-weight: bold;
+  line-height: 1.35;
+}
+
+.feedback-line.ok { color: var(--green); }
+.feedback-line.bad { color: var(--red); }
 
 .survivor-row {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .survivor-label {
@@ -287,8 +367,8 @@ body.alarm #spotlight {
 .survivor-verdict.bad { color: var(--red); }
 
 #score-preview {
-  margin-top: 8px;
-  font-size: 1.3rem;
+  margin-top: 5px;
+  font-size: 1.22rem;
   font-weight: bold;
   color: var(--brass-bright);
   min-height: 1.4em;
@@ -302,7 +382,7 @@ body.alarm #spotlight {
   display: flex;
   justify-content: center;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 10px;
   flex-wrap: wrap;
 }
 
@@ -320,7 +400,7 @@ body.alarm #spotlight {
   display: flex;
   justify-content: center;
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 #controls button, .panel button {
@@ -357,10 +437,10 @@ kbd {
 
 #message {
   text-align: center;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   color: var(--cream-dim);
   min-height: 1.4em;
-  margin-top: 10px;
+  margin-top: 7px;
 }
 
 /* ---- panels ---- */
@@ -419,18 +499,26 @@ kbd {
 }
 
 .example-word {
-  background: var(--cream);
-  color: var(--ink);
+  background: linear-gradient(160deg, #57451f, #33270f 55%, #241a08);
+  color: var(--brass-bright);
   font-weight: bold;
   letter-spacing: 0.18em;
   padding: 6px 14px;
   border-radius: 8px;
-  border: 2px solid var(--brass);
+  border: 2px solid #8a6d2f;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.75);
 }
 
-.example-word.survivor { border-color: var(--green); }
+.example-word.survivor {
+  background: linear-gradient(160deg, rgba(61, 214, 140, 0.42), rgba(16, 80, 48, 0.55));
+  color: #d8ffe9;
+  border-color: var(--green);
+}
+
 .example-arrow { color: var(--red); font-weight: bold; font-size: 1rem; }
-.example-points { color: var(--brass-bright); font-weight: bold; }
+.example-clue { color: var(--green); font-weight: bold; font-size: 1.05rem; }
+.example-breakdown { text-align: center; color: var(--cream-dim); margin: 0 0 6px; }
+.example-breakdown strong { color: var(--brass-bright); }
 
 .rules { margin: 8px 0; padding-left: 22px; }
 .rules li { margin: 5px 0; }
@@ -467,6 +555,7 @@ kbd {
 }
 
 #end-rounds .pts { color: var(--brass-bright); font-weight: bold; }
+#end-rounds .end-clue { color: var(--cream-dim); font-style: italic; }
 #end-rounds .failed { color: var(--red); }
 #end-rounds .skipped { color: var(--cream-dim); font-style: italic; }
 
