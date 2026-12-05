@@ -70,10 +70,26 @@ export function createRun(seed) {
   return rounds;
 }
 
-// Scoring: ten points per letter that survives the night — the played
-// word plus every survivor in its chain — plus two points per second left
-// on the clock. A clean streak multiplies the whole lock: the second
-// clean lock in a row pays x1.5, the third and beyond pay x2.
+// Scoring: every letter carries its Scrabble-style face value, printed
+// small in the corner of its tile. A lock banks the letter points of
+// the played word plus every survivor in its chain, plus two points
+// per second left on the clock. A clean streak multiplies the whole
+// lock: the second clean lock in a row pays x1.5, the third and beyond
+// pay x2. Letter points reward building with heavy letters (K, W, J…)
+// instead of merely long words.
+export const LETTER_VALUES = {
+  A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, K: 5, L: 1, M: 3,
+  N: 1, O: 1, P: 3, Q: 10, R: 1, S: 1, T: 1, U: 1, V: 4, W: 4, X: 8, Y: 4, Z: 10,
+};
+
+export function letterValue(letter) {
+  return LETTER_VALUES[letter] || 0;
+}
+
+export function wordPoints(word) {
+  return [...(word || '').toUpperCase()].reduce((sum, letter) => sum + letterValue(letter), 0);
+}
+
 export function streakMultiplier(streak) {
   if (streak >= 3) return 2;
   if (streak === 2) return 1.5;
@@ -81,15 +97,14 @@ export function streakMultiplier(streak) {
 }
 
 export function scoreLock(word, survivors, secondsLeft, streak) {
-  const letters = word.length + survivors.reduce((sum, s) => sum + s.length, 0);
-  const base = 10 * letters;
+  const letterPoints = wordPoints(word) + survivors.reduce((sum, s) => sum + wordPoints(s), 0);
   const speedBonus = Math.max(0, Math.floor(secondsLeft)) * 2;
   const multiplier = streakMultiplier(streak);
   return {
-    base,
+    letterPoints,
     speedBonus,
     multiplier,
-    total: Math.round((base + speedBonus) * multiplier),
+    total: Math.round((letterPoints + speedBonus) * multiplier),
   };
 }
 
@@ -97,8 +112,8 @@ export function scoreLock(word, survivors, secondsLeft, streak) {
 // (no strikes) lifts the grade, because the vault respects a clean thief-
 // dodger. Thresholds assume most locks land near the bank solution.
 export function gradeRun(score, strikes, roundsCleared) {
-  if (roundsCleared === TOTAL_ROUNDS && strikes === 0 && score >= 1400) return 'S';
-  if (score >= 1100) return 'A';
-  if (score >= 750) return 'B';
+  if (roundsCleared === TOTAL_ROUNDS && strikes === 0 && score >= 600) return 'S';
+  if (score >= 480) return 'A';
+  if (score >= 320) return 'B';
   return 'C';
 }
