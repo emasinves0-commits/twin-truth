@@ -40,22 +40,32 @@ export function applyStealPlan(word, plan) {
   return stages;
 }
 
-// The verdict the LOCK button lives by: the played word and every survivor
-// in the chain must each be a real word of at least three letters. A stage
-// that steals nothing (word too short to reach the announced position) is
-// a failure, not a free pass — the thief always leaves with his letters.
-export function validateChain(word, plan) {
+// The verdict the LOCK button lives by. Three conditions, all required:
+// the played word is real, every survivor in the chain is real, and the
+// FINAL survivor fits the round's clue — it must be one of the accepted
+// answers the bank lists for that clue. A stage that steals nothing
+// (word too short to reach the announced position) is a failure, not a
+// free pass — the thief always leaves with his letters. Callers that
+// only need the word checks may omit `answers`; the clue check then
+// passes vacuously, but the game itself always passes the round's list.
+export function validateChain(word, plan, answers) {
   const played = (word || '').toUpperCase();
   const stages = applyStealPlan(played, plan);
   const wordOk = played.length >= 3 && isWord(played);
   const stagesOk = stages.every(
     (stage) => stage.stolen.length === stage.positions.length && stage.survivor.length >= 3 && isWord(stage.survivor),
   );
+  const survivors = stages.map((stage) => stage.survivor);
+  const finalSurvivor = survivors.length ? survivors[survivors.length - 1] : '';
+  const clueOk = !answers || answers.length === 0 || answers.includes(finalSurvivor);
   return {
-    ok: wordOk && stagesOk,
+    ok: wordOk && stagesOk && clueOk,
     wordOk,
+    stagesOk,
+    clueOk,
+    finalSurvivor,
     stages,
-    survivors: stages.map((stage) => stage.survivor),
+    survivors,
     stolen: stages.flatMap((stage) => stage.stolen),
   };
 }
