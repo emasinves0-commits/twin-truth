@@ -1,67 +1,89 @@
-// shots.js — deterministic screenshot staging. With ?shot=title|play|feedback|end
-// (and an optional ?seed=) the game boots straight into a staged, photogenic state
-// so screenshots are real renders of the game's own code: a mid-round puzzle with a
-// partial-fit card lit, the letter trail showing, the rack mid-build and three
-// bridge planks already laid; a solved reveal; and a finished run.
+// shots.js — deterministic poses for screenshots. With ?shot=cover (or
+// howto, chain, end) and a seed, the game opens frozen in one exact
+// state so the store screenshots always show the same vault, the same
+// rack and the same mid-game tension. The timer is frozen in shot mode:
+// a screenshot must never race a countdown.
 
-import { newGame, applyGuess, applyHint, applyLock, advance, currentPuzzle } from "./engine.js";
+import { BANK } from './bank.js';
+import { buildRack, makeRng } from './rounds.js';
 
-// Stages a run part-way through: two solves (one earning a gold bolt), one broken
-// plank, then a fourth round mid-build after a partial-fit guess.
-export function stagePlay(seed, mode) {
-  const game = newGame(seed);
-  game.secondsLeft = 21;
-  applyGuess(game, currentPuzzle(game).word);
-  advance(game);
-  applyHint(game);
-  game.secondsLeft = 12;
-  applyGuess(game, currentPuzzle(game).word);
-  advance(game);
-  game.history.push({ puzzle: currentPuzzle(game), solved: false, points: 0, bolt: false, secondsUsed: 25, partials: 1 });
-  game.strikes += 1;
-  game.streak = 0;
-  advance(game);
-  game.score = 486;
-  game.streak = 2;
-  game.bestStreak = 2;
-  game.bolts = 1;
-  game.secondsLeft = 14;
-  if (mode === "feedback") {
-    // A guess that fits Meaning 1 only: the card lights, its sentence fills with
-    // the guess, the letter trail grades it, Meaning 2 is locked with an example
-    // word, and the player is rebuilding from the rack.
-    const puzzle = currentPuzzle(game);
-    applyGuess(game, puzzle.fits1[0]);
-    applyLock(game, 2);
-    game.secondsLeft = 14;
-    return { game, typed: puzzle.word.slice(0, 2) };
-  }
-  if (mode === "solved") {
-    const puzzle = currentPuzzle(game);
-    applyGuess(game, puzzle.word);
-    return { game, typed: puzzle.word };
-  }
-  return { game, typed: currentPuzzle(game).word.slice(0, 2) };
+export function shotFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const shot = params.get('shot');
+  if (!shot) return null;
+  const seed = Number.parseInt(params.get('seed') || '7', 10);
+  return { shot, seed: Number.isFinite(seed) ? seed : 7 };
 }
 
-// Stages a finished run: ten solved (some with gold bolts and partial clues),
-// two broken planks, grade and bridge report on the end screen.
-export function stageEnd(seed) {
-  const game = newGame(seed);
-  for (let i = 0; i < game.run.length; i++) {
-    const puzzle = currentPuzzle(game);
-    if (i === 5 || i === 9) {
-      game.history.push({ puzzle, solved: false, points: 0, bolt: false, secondsUsed: 25, partials: 2 });
-      game.strikes += 1;
-      game.streak = 0;
-    } else {
-      if (i % 3 === 0) applyGuess(game, puzzle.fits1[0]);
-      game.secondsLeft = 9 + (i % 7) + (i % 4 === 0 ? 9 : 0);
-      applyGuess(game, puzzle.word);
-    }
-    advance(game);
+function findEntry(tier, word, planKey) {
+  return BANK[tier].find((entry) => entry.word === word && JSON.stringify(entry.plan) === planKey);
+}
+
+// controls is main.js's small remote control over the state: newRun,
+// forceRound, setWord, setVitals, setHistory, showHowto, showEnd.
+export function prepareShot(controls, { shot, seed }) {
+  controls.freeze();
+
+  if (shot === 'howto') {
+    controls.newRun(seed);
+    controls.showHowto();
+    return;
   }
-  game.phase = "over";
-  game.won = game.strikes < 3;
-  return game;
+
+  if (shot === 'cover') {
+    // Mid-run, tier 2: START built, letters 1 + 5 doomed, TAR survives.
+    controls.newRun(seed);
+    const entry = findEntry(2, 'START', '[[1,5]]');
+    controls.forceRound(5, entry, buildRack(entry, makeRng(seed + 50)));
+    controls.setHistory([
+      { kind: 'locked', word: 'PLANE', survivors: ['LANE'], points: 110 },
+      { kind: 'locked', word: 'HEART', survivors: ['HEAR'], points: 128 },
+      { kind: 'locked', word: 'STONE', survivors: ['TONE'], points: 104 },
+      { kind: 'strike', word: 'GLASS', survivors: [], points: 0 },
+    ]);
+    controls.setVitals({ score: 342, strikes: 1, skipsLeft: 2, streak: 2, secondsLeft: 18, sack: ['P', 'T', 'S'] });
+    controls.setWord('START');
+    controls.setMessage('Letter 1 and letter 5 are marked. TAR survives — lock it in?');
+    controls.showPlay();
+    return;
+  }
+
+  if (shot === 'chain') {
+    // Round 7, a chain: START -> TART -> ART, every stage a real word.
+    controls.newRun(seed);
+    const entry = findEntry(3, 'START', '[[1],[1]]');
+    controls.forceRound(7, entry, buildRack(entry, makeRng(seed + 70)));
+    controls.setVitals({ score: 618, strikes: 0, skipsLeft: 1, streak: 3, secondsLeft: 22, sack: ['P', 'T', 'S', 'H', 'O'] });
+    controls.setWord('START');
+    controls.setMessage('A chain vault: the thief steals, then steals again from the survivor.');
+    controls.showPlay();
+    return;
+  }
+
+  if (shot === 'end') {
+    controls.newRun(seed);
+    const history = [
+      { kind: 'locked', word: 'PLANE', survivors: ['LANE'], points: 112 },
+      { kind: 'locked', word: 'HEART', survivors: ['HEAR'], points: 126 },
+      { kind: 'locked', word: 'STONE', survivors: ['TONE'], points: 118 },
+      { kind: 'locked', word: 'START', survivors: ['TAR'], points: 132 },
+      { kind: 'locked', word: 'COAST', survivors: ['CAT'], points: 124 },
+      { kind: 'strike', word: 'GLASS', survivors: [], points: 0 },
+      { kind: 'locked', word: 'START', survivors: ['TART', 'ART'], points: 188 },
+      { kind: 'locked', word: 'PLANET', survivors: ['PLANE', 'LANE'], points: 214 },
+      { kind: 'locked', word: 'STARTS', survivors: ['TART', 'ART'], points: 206 },
+      { kind: 'locked', word: 'BRAINS', survivors: ['RAIN', 'RAN'], points: 198 },
+    ];
+    const score = history.reduce((sum, entry) => sum + entry.points, 0);
+    controls.setHistory(history);
+    controls.setVitals({
+      score,
+      strikes: 1,
+      skipsLeft: 1,
+      streak: 4,
+      secondsLeft: 0,
+      sack: ['P', 'T', 'S', 'S', 'T', 'O', 'S', 'S', 'S', 'T', 'S', 'B', 'S'],
+    });
+    controls.showEnd();
+  }
 }
