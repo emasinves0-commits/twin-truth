@@ -117,3 +117,67 @@ export function gradeRun(score, strikes, roundsCleared) {
   if (score >= 320) return 'B';
   return 'C';
 }
+
+// ---- the hint economy ------------------------------------------------------
+
+// One hint per vault, bought with points already banked. The hint
+// eliminates two rack dials that the bank's solution does not need, so
+// the rack narrows toward the answer without ever naming it. The cost
+// comes off the run's total score and can never push it below zero —
+// a broke player hints for free rather than going into debt.
+export const HINT_COST = 30;
+export const HINT_ELIMINATIONS = 2;
+
+export function applyHintCost(score) {
+  return Math.max(0, score - HINT_COST);
+}
+
+// Which rack dials may a hint eliminate? A dial is safe to eliminate
+// when the rack holds more copies of its letter than the bank solution
+// still needs — counting letters the player has already placed as
+// supplied. Eliminating only surplus dials guarantees the solution
+// stays buildable no matter what the player has on the rail, and the
+// three decoys the rack was dealt with mean two surplus dials always
+// exist on a fresh rack. Returns up to HINT_ELIMINATIONS rack ids.
+export function hintEliminations(entry, rack, wordTiles = []) {
+  const need = {};
+  for (const letter of entry.word) need[letter] = (need[letter] || 0) + 1;
+  for (const tile of wordTiles) {
+    if (need[tile.letter] > 0) need[tile.letter]--;
+  }
+  const surplus = {};
+  const candidates = [];
+  for (const tile of rack) {
+    if (tile.used || tile.eliminated) continue;
+    surplus[tile.letter] = (surplus[tile.letter] || 0) + 1;
+    if (surplus[tile.letter] > (need[tile.letter] || 0)) candidates.push(tile);
+  }
+  // Prefer eliminating two different letters — two darkened dials with
+  // different faces read as decoys dismissed, not as a printing error.
+  const picked = [];
+  const seenLetters = new Set();
+  for (const tile of candidates) {
+    if (picked.length >= HINT_ELIMINATIONS) break;
+    if (seenLetters.has(tile.letter)) continue;
+    seenLetters.add(tile.letter);
+    picked.push(tile.id);
+  }
+  for (const tile of candidates) {
+    if (picked.length >= HINT_ELIMINATIONS) break;
+    if (!picked.includes(tile.id)) picked.push(tile.id);
+  }
+  return picked;
+}
+
+// The chip beside the thief's sack that previews the next vault's
+// theft, so the player can see the run's depth coming: one letter,
+// two letters, a chain — or the final vault, after which there is
+// nothing left to preview.
+export function nextVaultLabel(run, roundIndex) {
+  const next = run[roundIndex + 1];
+  if (!next) return 'FINAL VAULT';
+  const plan = next.entry.plan;
+  if (plan.length > 1) return 'NEXT VAULT: CHAIN THEFT';
+  if (plan[0].length > 1) return 'NEXT VAULT: STEALS 2 LETTERS';
+  return 'NEXT VAULT: STEALS 1 LETTER';
+}
