@@ -4,14 +4,28 @@
 // this file can be re-skinned without touching gameplay.
 
 import { describeStealPlan, validateChain } from './thief.js';
-import { scoreLock, streakMultiplier, TOTAL_ROUNDS, ROUND_SECONDS } from './rounds.js';
+import { isWord } from './wordlist.js';
+import { letterValue, scoreLock, streakMultiplier, TOTAL_ROUNDS, ROUND_SECONDS } from './rounds.js';
 
 const $ = (id) => document.getElementById(id);
 
-function makeTile(letter, { small = false, stolen = false, title = '' } = {}) {
+// A tile is a letter plus its face value in the corner — the small
+// number the score is built from, visible everywhere a letter appears.
+function fillTile(tile, letter) {
+  const face = document.createElement('span');
+  face.className = 'tile-letter';
+  face.textContent = letter;
+  const value = document.createElement('span');
+  value.className = 'tile-value';
+  value.textContent = String(letterValue(letter));
+  tile.append(face, value);
+}
+
+function makeTile(letter, { small = false, stolen = false, survivor = false, title = '' } = {}) {
   const tile = document.createElement('span');
-  tile.className = 'tile' + (small ? ' small' : '') + (stolen ? ' stolen' : '');
-  tile.textContent = letter;
+  tile.className =
+    'tile' + (small ? ' small' : '') + (stolen ? ' stolen' : '') + (survivor ? ' survivor-tile' : '');
+  fillTile(tile, letter);
   if (title) tile.title = title;
   return tile;
 }
@@ -46,6 +60,10 @@ export function renderBanner(state) {
   $('thief-banner').textContent = describeStealPlan(currentRound(state).entry.plan);
 }
 
+export function renderClue(state) {
+  $('clue-text').textContent = currentRound(state).entry.clue;
+}
+
 export function renderSack(state) {
   const holder = $('sack-letters');
   holder.replaceChildren();
@@ -76,7 +94,6 @@ export function renderWord(state) {
     empty.className = 'word-empty';
     empty.textContent = 'Tap rack tiles or type letters to build your word…';
     holder.append(empty);
-    $('word-verdict').textContent = '';
     return;
   }
   const doomed = new Set(currentRound(state).entry.plan[0]);
@@ -88,29 +105,30 @@ export function renderWord(state) {
     tile.dataset.index = String(index);
     holder.append(tile);
   });
-  const verdict = validateChain(word, currentRound(state).entry.plan);
-  const el = $('word-verdict');
-  el.textContent = verdict.wordOk ? `✓ ${word} is a real word` : `✗ ${word} is not a word`;
-  el.className = 'verdict ' + (verdict.wordOk ? 'ok' : 'bad');
 }
 
 // Survivor previews: one row per steal stage, each showing the letters
-// that survive that stage (with the next stage's doomed letters slashed)
-// and a green ✓ or red ✗ verdict. Below them, the live score preview.
+// that survive that stage in emerald glass (with the next stage's doomed
+// letters slashed) and a green ✓ or red ✗ verdict. Below them, the
+// three-line lock checklist — your word, the survivor, the clue — each
+// lit green or red live, and the score breakdown a lock would bank.
 export function renderPreview(state) {
   const holder = $('survivor-rows');
   holder.replaceChildren();
+  const feedback = $('feedback-lines');
+  feedback.replaceChildren();
   const word = currentWord(state);
-  const plan = currentRound(state).entry.plan;
+  const entry = currentRound(state).entry;
+  const plan = entry.plan;
   const preview = $('score-preview');
 
   if (word.length === 0) {
-    preview.textContent = 'Both words must be real — build a word to see what survives.';
+    preview.textContent = 'Build a word — the survivor must be real and fit the clue.';
     preview.className = 'hint';
     return;
   }
 
-  const verdict = validateChain(word, plan);
+  const verdict = validateChain(word, plan, entry.answers);
   verdict.stages.forEach((stage, stageIndex) => {
     const row = document.createElement('div');
     row.className = 'survivor-row';
@@ -130,13 +148,13 @@ export function renderPreview(state) {
       tiles.append(none);
     } else {
       [...stage.survivor].forEach((letter, index) => {
-        tiles.append(makeTile(letter, { small: true, stolen: nextDoomed.has(index + 1) }));
+        tiles.append(makeTile(letter, { small: true, survivor: true, stolen: nextDoomed.has(index + 1) }));
       });
     }
     row.append(tiles);
 
     const stageOk =
-      stage.stolen.length === stage.positions.length && stage.survivor.length >= 3 && verdict.stages[stageIndex] && isStageWord(stage.survivor);
+      stage.stolen.length === stage.positions.length && stage.survivor.length >= 3 && isWord(stage.survivor);
     const mark = document.createElement('span');
     mark.className = 'survivor-verdict ' + (stageOk ? 'ok' : 'bad');
     mark.textContent = stageOk ? '✓' : '✗';
@@ -145,20 +163,48 @@ export function renderPreview(state) {
     holder.append(row);
   });
 
+  const line = (text, ok) => {
+    const el = document.createElement('div');
+    el.className = 'feedback-line ' + (ok ? 'ok' : 'bad');
+    el.textContent = text;
+    feedback.append(el);
+  };
+  line(`Your word: ${word} ${verdict.wordOk ? '✓' : '✗'}`, verdict.wordOk);
+  if (plan.length === 1) {
+    const survivor = verdict.finalSurvivor || '—';
+    line(
+      verdict.stagesOk ? `Survivor: ${survivor} is a word ✓` : `Survivor: ${survivor} is not a word ✗`,
+      verdict.stagesOk,
+    );
+  } else {
+    const marks = verdict.stages.map((stage, i) => {
+      const stageOk =
+        stage.stolen.length === stage.positions.length && stage.survivor.length >= 3 && isWord(stage.survivor);
+      return `${stage.survivor || '—'} ${stageOk ? '✓' : '✗'}`;
+    });
+    line(`Survivors: ${marks.join(' → ')}`, verdict.stagesOk);
+  }
+  line(
+    verdict.clueOk ? 'Fits the clue ✓' : `Does not fit the clue ✗`,
+    verdict.clueOk,
+  );
+
   if (verdict.ok) {
     const scored = scoreLock(word, verdict.survivors, state.secondsLeft, state.streak + 1);
-    preview.textContent = `+${scored.total} if you lock this in`;
+    const streakNote = scored.multiplier > 1 ? ` ×${scored.multiplier} streak` : '';
+    preview.textContent =
+      `letters ${scored.letterPoints} + speed ${scored.speedBonus}${streakNote} = +${scored.total} if you lock this in`;
     preview.className = '';
+  } else if (!verdict.wordOk) {
+    preview.textContent = 'Your word must be a real word…';
+    preview.className = 'hint';
+  } else if (!verdict.stagesOk) {
+    preview.textContent = 'The survivor must be a real word too…';
+    preview.className = 'hint';
   } else {
-    preview.textContent = verdict.wordOk
-      ? 'The survivor must be a real word too…'
-      : 'Your word must be real, and so must what survives.';
+    preview.textContent = `Real words — but the survivor must mean “${entry.clue}”.`;
     preview.className = 'hint';
   }
-}
-
-function isStageWord(survivor) {
-  return validateChain(survivor, []).wordOk;
 }
 
 export function renderRack(state, onTile) {
@@ -168,7 +214,7 @@ export function renderRack(state, onTile) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'tile rack-tile';
-    button.textContent = tile.letter;
+    fillTile(button, tile.letter);
     button.disabled = tile.used || state.locked;
     button.addEventListener('click', () => onTile(tile.id));
     holder.append(button);
@@ -189,6 +235,7 @@ export function renderAll(state, onTile) {
   renderHud(state);
   renderTimer(state);
   renderBanner(state);
+  renderClue(state);
   renderSack(state);
   renderWord(state);
   renderPreview(state);
@@ -265,6 +312,12 @@ export function renderEnd(state, grade) {
       const chain = [entry.word, ...entry.survivors].join(' → ');
       li.innerHTML = '';
       li.append(document.createTextNode(`${chain} `));
+      if (entry.clue) {
+        const clue = document.createElement('span');
+        clue.className = 'end-clue';
+        clue.textContent = `(${entry.clue}) `;
+        li.append(clue);
+      }
       const pts = document.createElement('span');
       pts.className = 'pts';
       pts.textContent = `+${entry.points}`;
