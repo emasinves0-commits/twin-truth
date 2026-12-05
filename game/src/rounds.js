@@ -70,8 +70,8 @@ export function createRun(seed) {
   return rounds;
 }
 
-// Scoring: every letter carries its Scrabble-style face value, printed
-// small in the corner of its tile. A lock banks the letter points of
+// Scoring: every letter carries its vault-dial face value, printed
+// small beneath the letter on its dial. A lock banks the letter points of
 // the played word plus every survivor in its chain, plus two points
 // per second left on the clock. A clean streak multiplies the whole
 // lock: the second clean lock in a row pays x1.5, the third and beyond
