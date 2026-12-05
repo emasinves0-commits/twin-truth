@@ -73,19 +73,32 @@
        lock it in, he steals those letters. What is left behind must be a real word
        <strong>and</strong> mean what the clue says.</p>
     <div class="example">
-      <span class="example-word">START</span>
+      <span class="example-dials" aria-label="START on five vault dials">
+        <span class="dial small"><span class="dial-letter">S</span><span class="dial-value">1</span></span>
+        <span class="dial small"><span class="dial-letter">T</span><span class="dial-value">1</span></span>
+        <span class="dial small"><span class="dial-letter">A</span><span class="dial-value">1</span></span>
+        <span class="dial small"><span class="dial-letter">R</span><span class="dial-value">1</span></span>
+        <span class="dial small"><span class="dial-letter">T</span><span class="dial-value">1</span></span>
+      </span>
       <span class="example-arrow">— steals letter 1 →</span>
-      <span class="example-word survivor">TART</span>
-      <span class="example-clue">✓ fits “a small pie”</span>
+      <span class="vault-plate" aria-label="TART engraved on the survivor plate, sealed">
+        <span class="plate-screw"></span>
+        <span class="plate-letters">
+          <span class="plate-letter">T</span><span class="plate-letter">A</span><span class="plate-letter">R</span><span class="plate-letter">T</span>
+        </span>
+        <span class="plate-screw"></span>
+        <span class="wax-seal ok">✓</span>
+      </span>
+      <span class="example-clue">fits “a small pie”</span>
     </div>
     <p class="example-breakdown">START is worth 5, TART is worth 4 → letters 9 + speed 48 (24s left) = <strong>57 pts</strong></p>
     <ul class="rules">
       <li>Three checks, live as you build: your word is real · the survivor is real · the survivor fits the clue. All three green, or the lock fails.</li>
-      <li>Every tile shows its letter value (K = 5, W = 4…). Score: letter points of your word + every survivor, +2 per second left. Clean streaks pay ×1.5, then ×2.</li>
+      <li>Every dial shows its letter value beneath its letter (K = 5, W = 4…). Score: letter points of your word + every survivor, +2 per second left. Clean streaks pay ×1.5, then ×2. The survivor is engraved on a vault plate — its wax seal shows ✓ only when the survivor is real and fits the clue.</li>
       <li>10 vaults. Later vaults steal two letters, then chain a second theft — the clue judges the last survivor standing.</li>
       <li>Fail any check and you take a strike. Three strikes end the run. Two skips per run, 30 seconds per vault.</li>
     </ul>
-    <p class="controls-line">Tap tiles or type letters · <kbd>Enter</kbd> = LOCK · <kbd>S</kbd> = SKIP · <kbd>Backspace</kbd> = undo</p>
+    <p class="controls-line">Tap dials or type letters · <kbd>Enter</kbd> = LOCK · <kbd>S</kbd> = SKIP · <kbd>Backspace</kbd> = undo</p>
   </div>
   <button id="btn-play" type="button">PLAY</button>
 </section>
