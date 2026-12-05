@@ -9,25 +9,68 @@ import { letterValue, scoreLock, streakMultiplier, TOTAL_ROUNDS, ROUND_SECONDS }
 
 const $ = (id) => document.getElementById(id);
 
-// A tile is a letter plus its face value in the corner — the small
-// number the score is built from, visible everywhere a letter appears.
-function fillTile(tile, letter) {
+// A dial is a round brass vault disc: a bright engraved letter in the
+// centre and its point value printed small beneath the letter — the
+// number the score is built from, visible everywhere a letter is played.
+function fillDial(dial, letter) {
   const face = document.createElement('span');
-  face.className = 'tile-letter';
+  face.className = 'dial-letter';
   face.textContent = letter;
   const value = document.createElement('span');
-  value.className = 'tile-value';
+  value.className = 'dial-value';
   value.textContent = String(letterValue(letter));
-  tile.append(face, value);
+  dial.append(face, value);
 }
 
-function makeTile(letter, { small = false, stolen = false, survivor = false, title = '' } = {}) {
-  const tile = document.createElement('span');
-  tile.className =
-    'tile' + (small ? ' small' : '') + (stolen ? ' stolen' : '') + (survivor ? ' survivor-tile' : '');
-  fillTile(tile, letter);
-  if (title) tile.title = title;
-  return tile;
+function makeDial(letter, { small = false, stolen = false, title = '' } = {}) {
+  const dial = document.createElement('span');
+  dial.className = 'dial' + (small ? ' small' : '') + (stolen ? ' stolen' : '');
+  fillDial(dial, letter);
+  if (title) dial.title = title;
+  return dial;
+}
+
+// The survivor plate: one horizontal vault plate with the survivor's
+// letters engraved in a row, a screw at each end, and a red wax seal
+// at the right end — ✓ when the seal's test passes, ✗ when it does
+// not. Letters the next theft will take carry a wax X on the plate.
+function makeVaultPlate(survivor, { small = false, doomed = new Set(), sealOk = false } = {}) {
+  const plate = document.createElement('span');
+  plate.className = 'vault-plate' + (small ? ' small' : '');
+
+  const screwLeft = document.createElement('span');
+  screwLeft.className = 'plate-screw';
+  plate.append(screwLeft);
+
+  if (survivor.length === 0) {
+    const none = document.createElement('span');
+    none.className = 'plate-none';
+    none.textContent = '(nothing left)';
+    plate.append(none);
+  } else {
+    const letters = document.createElement('span');
+    letters.className = 'plate-letters';
+    [...survivor].forEach((letter, index) => {
+      const el = document.createElement('span');
+      el.className = 'plate-letter' + (doomed.has(index + 1) ? ' doomed' : '');
+      el.textContent = letter;
+      if (doomed.has(index + 1)) el.title = 'The thief will steal this letter next';
+      letters.append(el);
+    });
+    plate.append(letters);
+  }
+
+  const screwRight = document.createElement('span');
+  screwRight.className = 'plate-screw';
+  plate.append(screwRight);
+
+  const seal = document.createElement('span');
+  seal.className = 'wax-seal ' + (sealOk ? 'ok' : 'bad');
+  seal.textContent = sealOk ? '✓' : '✗';
+  seal.title = sealOk ? 'Sealed: this survivor passes' : 'Not sealed: this survivor fails';
+  plate.append(seal);
+
+  return plate;
 }
 
 export function currentWord(state) {
@@ -82,9 +125,9 @@ export function renderSack(state) {
   }
 }
 
-// The played word's tiles, with the first steal stage's doomed letters
-// slashed in red. Clicking a tile hands it back to the rack (main.js
-// listens for the data-index attribute).
+// The played word's dials, with the first steal stage's doomed letters
+// stamped with a red wax X. Clicking a dial hands it back to the rack
+// (main.js listens for the data-index attribute).
 export function renderWord(state) {
   const holder = $('word-tiles');
   holder.replaceChildren();
@@ -92,26 +135,28 @@ export function renderWord(state) {
   if (word.length === 0) {
     const empty = document.createElement('span');
     empty.className = 'word-empty';
-    empty.textContent = 'Tap rack tiles or type letters to build your word…';
+    empty.textContent = 'Tap rack dials or type letters to build your word…';
     holder.append(empty);
     return;
   }
   const doomed = new Set(currentRound(state).entry.plan[0]);
   [...word].forEach((letter, index) => {
-    const tile = makeTile(letter, {
+    const dial = makeDial(letter, {
       stolen: doomed.has(index + 1),
       title: doomed.has(index + 1) ? 'The thief will steal this letter' : 'Click to return to rack',
     });
-    tile.dataset.index = String(index);
-    holder.append(tile);
+    dial.dataset.index = String(index);
+    holder.append(dial);
   });
 }
 
-// Survivor previews: one row per steal stage, each showing the letters
-// that survive that stage in emerald glass (with the next stage's doomed
-// letters slashed) and a green ✓ or red ✗ verdict. Below them, the
-// three-line lock checklist — your word, the survivor, the clue — each
-// lit green or red live, and the score breakdown a lock would bank.
+// Survivor previews: one vault plate per steal stage, its letters
+// engraved in a row (the next stage's doomed letters wax-X'd on the
+// plate) and a red wax seal at its right end. The final plate's seal
+// judges the clue; an earlier chain plate's seal judges whether that
+// survivor is a real word. Below them, the three-line lock checklist —
+// your word, the survivor, the clue — each lit green or red live, and
+// the score breakdown a lock would bank.
 export function renderPreview(state) {
   const holder = $('survivor-rows');
   holder.replaceChildren();
@@ -138,27 +183,18 @@ export function renderPreview(state) {
     label.textContent = plan.length === 1 ? 'SURVIVOR' : `SURVIVOR ${stageIndex + 1}`;
     row.append(label);
 
-    const tiles = document.createElement('span');
-    tiles.className = 'survivor-tiles';
-    const nextDoomed = new Set(plan[stageIndex + 1] || []);
-    if (stage.survivor.length === 0) {
-      const none = document.createElement('span');
-      none.className = 'word-empty';
-      none.textContent = '(nothing left)';
-      tiles.append(none);
-    } else {
-      [...stage.survivor].forEach((letter, index) => {
-        tiles.append(makeTile(letter, { small: true, survivor: true, stolen: nextDoomed.has(index + 1) }));
-      });
-    }
-    row.append(tiles);
-
     const stageOk =
       stage.stolen.length === stage.positions.length && stage.survivor.length >= 3 && isWord(stage.survivor);
-    const mark = document.createElement('span');
-    mark.className = 'survivor-verdict ' + (stageOk ? 'ok' : 'bad');
-    mark.textContent = stageOk ? '✓' : '✗';
-    row.append(mark);
+    const isFinalStage = stageIndex === verdict.stages.length - 1;
+    const sealOk = isFinalStage ? stageOk && verdict.clueOk : stageOk;
+    const nextDoomed = new Set(plan[stageIndex + 1] || []);
+    row.append(
+      makeVaultPlate(stage.survivor, {
+        small: plan.length > 1 && !isFinalStage,
+        doomed: nextDoomed,
+        sealOk,
+      }),
+    );
 
     holder.append(row);
   });
@@ -213,8 +249,8 @@ export function renderRack(state, onTile) {
   for (const tile of currentRound(state).rack) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'tile rack-tile';
-    fillTile(button, tile.letter);
+    button.className = 'dial rack-dial';
+    fillDial(button, tile.letter);
     button.disabled = tile.used || state.locked;
     button.addEventListener('click', () => onTile(tile.id));
     holder.append(button);
@@ -249,21 +285,21 @@ export function showPanel(name) {
   $('end').classList.toggle('hidden', name !== 'end');
 }
 
-// Animate the doomed word tiles flying into the thief's sack. Returns a
+// Animate the doomed word dials flying into the thief's sack. Returns a
 // promise that resolves when the flight lands, so main.js can advance
 // the round only after the player has seen the theft happen.
 export function animateSteal(state) {
   const plan = currentRound(state).entry.plan;
   const doomed = new Set(plan[0]);
-  const tiles = [...$('word-tiles').children];
+  const dials = [...$('word-tiles').children];
   const sackRect = $('sack').getBoundingClientRect();
   const flights = [];
 
-  tiles.forEach((tile, index) => {
+  dials.forEach((tile, index) => {
     if (!doomed.has(index + 1)) return;
     const rect = tile.getBoundingClientRect();
     const clone = tile.cloneNode(true);
-    clone.classList.add('flying-tile');
+    clone.classList.add('flying-dial');
     clone.style.left = `${rect.left}px`;
     clone.style.top = `${rect.top}px`;
     clone.style.width = `${rect.width}px`;
@@ -337,7 +373,14 @@ export function renderEnd(state, grade) {
   const sackLine = $('end-sack');
   sackLine.replaceChildren();
   sackLine.append(document.createTextNode('The thief escaped with: '));
-  const letters = document.createElement('strong');
-  letters.textContent = state.sack.length ? state.sack.join(' ') : 'nothing';
-  sackLine.append(letters);
+  if (state.sack.length === 0) {
+    sackLine.append(document.createTextNode('nothing'));
+  } else {
+    for (const letter of state.sack) {
+      const chip = document.createElement('span');
+      chip.className = 'sack-chip';
+      chip.textContent = letter;
+      sackLine.append(chip);
+    }
+  }
 }
