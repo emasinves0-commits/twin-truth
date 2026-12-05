@@ -1,40 +1,70 @@
-// audio.js — tiny WebAudio feedback sounds, synthesised in code (no audio files,
-// no network). A soft blip per keystroke, a rising arpeggio when a word fits both
-// meanings, a low buzz for a miss, and a tick in the last seconds of a round.
+// audio.js — tiny WebAudio blips, no audio files. The vault speaks in
+// short synthesized notes: a tick for tiles, a bright chime for a clean
+// lock, a low alarm for a strike, and a falling whoosh as stolen letters
+// fly to the thief's sack. Sound only starts after the player's first
+// interaction, as browsers require.
 
 let context = null;
 
 function ensureContext() {
   if (!context) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    context = new AC();
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    context = new AudioCtor();
   }
-  if (context.state === "suspended") context.resume();
+  if (context.state === 'suspended') context.resume();
   return context;
 }
 
-function tone(freq, startOffset, duration, type = "sine", gainValue = 0.12) {
+function tone({ frequency, endFrequency, duration, type = 'sine', gain = 0.12, delay = 0 }) {
   const ctx = ensureContext();
   if (!ctx) return;
+  const start = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  const start = ctx.currentTime + startOffset;
+  const amp = ctx.createGain();
   osc.type = type;
-  osc.frequency.setValueAtTime(freq, start);
-  gain.gain.setValueAtTime(gainValue, start);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-  osc.connect(gain).connect(ctx.destination);
+  osc.frequency.setValueAtTime(frequency, start);
+  if (endFrequency) osc.frequency.exponentialRampToValueAtTime(endFrequency, start + duration);
+  amp.gain.setValueAtTime(gain, start);
+  amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  osc.connect(amp).connect(ctx.destination);
   osc.start(start);
   osc.stop(start + duration + 0.02);
 }
 
-export function playKey() { tone(660, 0, 0.05, "triangle", 0.04); }
-export function playPartial() { tone(520, 0, 0.09, "triangle", 0.09); tone(780, 0.07, 0.1, "triangle", 0.07); }
-export function playSolved() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.16, "sine", 0.11)); }
-export function playWrong() { tone(160, 0, 0.18, "sawtooth", 0.07); tone(120, 0.05, 0.2, "sawtooth", 0.06); }
-export function playTick() { tone(980, 0, 0.04, "square", 0.03); }
-export function playGameOver(won) {
-  if (won) [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.1, 0.22, "sine", 0.1));
-  else [330, 262, 196].forEach((f, i) => tone(f, i * 0.13, 0.24, "triangle", 0.09));
+export function playTile() {
+  tone({ frequency: 660, duration: 0.06, type: 'triangle', gain: 0.08 });
+}
+
+export function playUntile() {
+  tone({ frequency: 440, duration: 0.06, type: 'triangle', gain: 0.07 });
+}
+
+export function playLock() {
+  tone({ frequency: 523, duration: 0.1, type: 'triangle', gain: 0.12 });
+  tone({ frequency: 784, duration: 0.12, type: 'triangle', gain: 0.12, delay: 0.07 });
+  tone({ frequency: 1047, duration: 0.18, type: 'triangle', gain: 0.1, delay: 0.14 });
+}
+
+export function playSteal() {
+  tone({ frequency: 1200, endFrequency: 300, duration: 0.35, type: 'sawtooth', gain: 0.05 });
+}
+
+export function playAlarm() {
+  tone({ frequency: 196, duration: 0.22, type: 'square', gain: 0.09 });
+  tone({ frequency: 185, duration: 0.28, type: 'square', gain: 0.09, delay: 0.16 });
+}
+
+export function playSkip() {
+  tone({ frequency: 392, endFrequency: 262, duration: 0.16, type: 'triangle', gain: 0.09 });
+}
+
+export function playTick() {
+  tone({ frequency: 980, duration: 0.04, type: 'square', gain: 0.05 });
+}
+
+export function playGrade() {
+  [523, 659, 784, 1047].forEach((frequency, i) =>
+    tone({ frequency, duration: 0.22, type: 'triangle', gain: 0.1, delay: i * 0.11 }),
+  );
 }
