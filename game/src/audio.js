@@ -5,8 +5,22 @@
 // interaction, as browsers require.
 
 let context = null;
+let gestured = false;
+
+// Browsers only let an AudioContext start inside a user gesture, and
+// creating one earlier logs a console warning. So the context is born
+// on the player's first pointer press or key press (capture phase, so
+// it exists before that same press's click handlers ask for a sound);
+// until then every play function is a silent no-op.
+function armAudio() {
+  gestured = true;
+  ensureContext();
+}
+window.addEventListener('pointerdown', armAudio, { capture: true });
+window.addEventListener('keydown', armAudio, { capture: true });
 
 function ensureContext() {
+  if (!gestured) return null;
   if (!context) {
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) return null;
