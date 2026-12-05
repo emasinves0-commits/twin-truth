@@ -45,7 +45,7 @@ function newRun(seed) {
   state.wordTiles = [];
   state.secondsLeft = ROUND_SECONDS;
   state.locked = false;
-  state.message = 'The thief has announced his theft. Build a word he cannot ruin.';
+  state.message = 'The thief has announced his theft — and the clue is posted. Build a word he cannot ruin.';
   state.lastTickSecond = ROUND_SECONDS;
 }
 
@@ -57,8 +57,8 @@ function startRound() {
   const round = currentRound(state);
   state.message =
     round.tier >= 3
-      ? 'A chain vault — the thief steals twice. Every survivor must be real.'
-      : 'Build a word from the rack. Both words must be real.';
+      ? 'A chain vault — the thief steals twice. Every survivor must be real, and the last must fit the clue.'
+      : 'Build a word from the rack. Both words must be real — and the survivor must fit the clue.';
   render();
 }
 
@@ -126,7 +126,7 @@ async function lockWord() {
     return;
   }
   const round = currentRound(state);
-  const verdict = validateChain(word, round.entry.plan);
+  const verdict = validateChain(word, round.entry.plan, round.entry.answers);
   state.locked = true;
   render();
 
@@ -134,12 +134,12 @@ async function lockWord() {
     state.streak++;
     const scored = scoreLock(word, verdict.survivors, state.secondsLeft, state.streak);
     state.score += scored.total;
-    state.history.push({ kind: 'locked', word, survivors: verdict.survivors, points: scored.total });
+    state.history.push({ kind: 'locked', word, survivors: verdict.survivors, points: scored.total, clue: round.entry.clue });
     playSteal();
     await animateSteal(state);
     state.sack.push(...verdict.stolen);
     playLock();
-    state.message = `${word} survives as ${verdict.survivors.join(' → ')}. +${scored.total} points.`;
+    state.message = `${word} survives as ${verdict.survivors.join(' → ')} — and it fits the clue. +${scored.total} points.`;
     render();
     setTimeout(advance, 650);
   } else {
@@ -148,9 +148,11 @@ async function lockWord() {
     state.history.push({ kind: 'strike', word, survivors: verdict.survivors, points: 0 });
     playAlarm();
     flashAlarm();
-    state.message = verdict.wordOk
-      ? `Alarm! ${verdict.survivors.join(' → ') || 'Nothing'} is not a real word. Strike ${state.strikes} of ${MAX_STRIKES}.`
-      : `Alarm! ${word} is not a real word. Strike ${state.strikes} of ${MAX_STRIKES}.`;
+    state.message = !verdict.wordOk
+      ? `Alarm! ${word} is not a real word. Strike ${state.strikes} of ${MAX_STRIKES}.`
+      : !verdict.stagesOk
+        ? `Alarm! ${verdict.survivors.join(' → ') || 'Nothing'} is not a real word. Strike ${state.strikes} of ${MAX_STRIKES}.`
+        : `Alarm! ${verdict.finalSurvivor} is a real word — but it does not mean “${round.entry.clue}”. Strike ${state.strikes} of ${MAX_STRIKES}.`;
     render();
     setTimeout(advance, 1100);
   }
