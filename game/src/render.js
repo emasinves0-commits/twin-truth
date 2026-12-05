@@ -5,7 +5,7 @@
 
 import { describeStealPlan, validateChain } from './thief.js';
 import { isWord } from './wordlist.js';
-import { letterValue, scoreLock, streakMultiplier, TOTAL_ROUNDS, ROUND_SECONDS } from './rounds.js';
+import { letterValue, scoreLock, streakMultiplier, nextVaultLabel, TOTAL_ROUNDS, ROUND_SECONDS } from './rounds.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -103,8 +103,41 @@ export function renderBanner(state) {
   $('thief-banner').textContent = describeStealPlan(currentRound(state).entry.plan);
 }
 
+// The two clue cards: the word the player builds must fit the first,
+// the survivor the thief leaves must fit the second.
 export function renderClue(state) {
-  $('clue-text').textContent = currentRound(state).entry.clue;
+  const entry = currentRound(state).entry;
+  $('word-clue-text').textContent = entry.wordClue;
+  $('clue-text').textContent = entry.clue;
+}
+
+// The vault pips under the timer: one rivet per vault — gold for a
+// clean lock, red for a strike or a timeout, dim for a skip, a
+// pulsing ring on the vault being played, hollow for vaults to come.
+// History holds exactly one entry per finished vault, in order.
+export function renderPips(state) {
+  const holder = $('vault-pips');
+  holder.replaceChildren();
+  for (let i = 0; i < TOTAL_ROUNDS; i++) {
+    const pip = document.createElement('span');
+    const done = state.history[i];
+    let kind = 'todo';
+    if (done) kind = done.kind === 'locked' ? 'done' : done.kind === 'skipped' ? 'skipped' : 'strike';
+    else if (i === state.roundIndex && state.screen === 'play') kind = 'current';
+    pip.className = 'pip ' + kind;
+    pip.title =
+      kind === 'done' ? `Vault ${i + 1}: locked clean`
+      : kind === 'strike' ? `Vault ${i + 1}: strike`
+      : kind === 'skipped' ? `Vault ${i + 1}: skipped`
+      : kind === 'current' ? `Vault ${i + 1}: in play`
+      : `Vault ${i + 1}: to come`;
+    holder.append(pip);
+  }
+}
+
+// The chip beside the thief's sack previewing the next vault's theft.
+export function renderNextVault(state) {
+  $('next-vault').textContent = nextVaultLabel(state.run, state.roundIndex);
 }
 
 export function renderSack(state) {
@@ -153,10 +186,11 @@ export function renderWord(state) {
 // Survivor previews: one vault plate per steal stage, its letters
 // engraved in a row (the next stage's doomed letters wax-X'd on the
 // plate) and a red wax seal at its right end. The final plate's seal
-// judges the clue; an earlier chain plate's seal judges whether that
-// survivor is a real word. Below them, the three-line lock checklist —
-// your word, the survivor, the clue — each lit green or red live, and
-// the score breakdown a lock would bank.
+// judges the survivor clue; an earlier chain plate's seal judges
+// whether that survivor is a real word. Below them, the four-line
+// lock checklist — your word, its clue, the survivor, its clue —
+// each lit green or red live, and the score breakdown a lock would
+// bank.
 export function renderPreview(state) {
   const holder = $('survivor-rows');
   holder.replaceChildren();
@@ -168,12 +202,12 @@ export function renderPreview(state) {
   const preview = $('score-preview');
 
   if (word.length === 0) {
-    preview.textContent = 'Build a word — the survivor must be real and fit the clue.';
+    preview.textContent = 'Build a word that fits the first clue — its survivor must fit the second.';
     preview.className = 'hint';
     return;
   }
 
-  const verdict = validateChain(word, plan, entry.answers);
+  const verdict = validateChain(word, plan, entry.answers, entry.wordAnswers);
   verdict.stages.forEach((stage, stageIndex) => {
     const row = document.createElement('div');
     row.className = 'survivor-row';
@@ -206,6 +240,10 @@ export function renderPreview(state) {
     feedback.append(el);
   };
   line(`Your word: ${word} ${verdict.wordOk ? '✓' : '✗'}`, verdict.wordOk);
+  line(
+    verdict.wordClueOk ? 'Fits its clue ✓' : 'Misses its clue ✗',
+    verdict.wordClueOk,
+  );
   if (plan.length === 1) {
     const survivor = verdict.finalSurvivor || '—';
     line(
@@ -221,7 +259,7 @@ export function renderPreview(state) {
     line(`Survivors: ${marks.join(' → ')}`, verdict.stagesOk);
   }
   line(
-    verdict.clueOk ? 'Fits the clue ✓' : `Does not fit the clue ✗`,
+    verdict.clueOk ? 'Fits the survivor clue ✓' : 'Misses the survivor clue ✗',
     verdict.clueOk,
   );
 
@@ -233,6 +271,9 @@ export function renderPreview(state) {
     preview.className = '';
   } else if (!verdict.wordOk) {
     preview.textContent = 'Your word must be a real word…';
+    preview.className = 'hint';
+  } else if (!verdict.wordClueOk) {
+    preview.textContent = `A real word — but your word must mean “${entry.wordClue}”.`;
     preview.className = 'hint';
   } else if (!verdict.stagesOk) {
     preview.textContent = 'The survivor must be a real word too…';
@@ -249,9 +290,10 @@ export function renderRack(state, onTile) {
   for (const tile of currentRound(state).rack) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'dial rack-dial';
+    button.className = 'dial rack-dial' + (tile.eliminated ? ' eliminated' : '');
     fillDial(button, tile.letter);
-    button.disabled = tile.used || state.locked;
+    button.disabled = tile.used || tile.eliminated || state.locked;
+    if (tile.eliminated) button.title = 'Eliminated by your hint — the solution does not need this dial';
     button.addEventListener('click', () => onTile(tile.id));
     holder.append(button);
   }
@@ -259,6 +301,11 @@ export function renderRack(state, onTile) {
 
 export function renderControls(state) {
   $('btn-lock').disabled = state.locked || currentWord(state).length === 0;
+  const hintBtn = $('btn-hint');
+  hintBtn.disabled = state.locked || state.hintUsed;
+  const kbd = document.createElement('kbd');
+  kbd.textContent = 'H';
+  hintBtn.replaceChildren(document.createTextNode(state.hintUsed ? 'HINT USED ' : 'HINT −30 '), kbd);
   $('btn-skip').disabled = state.locked || state.skipsLeft <= 0;
   $('btn-clear').disabled = state.locked || currentWord(state).length === 0;
 }
@@ -270,7 +317,9 @@ export function renderMessage(state) {
 export function renderAll(state, onTile) {
   renderHud(state);
   renderTimer(state);
+  renderPips(state);
   renderBanner(state);
+  renderNextVault(state);
   renderClue(state);
   renderSack(state);
   renderWord(state);
@@ -345,15 +394,21 @@ export function renderEnd(state, grade) {
   for (const entry of state.history) {
     const li = document.createElement('li');
     if (entry.kind === 'locked') {
-      const chain = [entry.word, ...entry.survivors].join(' → ');
-      li.innerHTML = '';
-      li.append(document.createTextNode(`${chain} `));
-      if (entry.clue) {
-        const clue = document.createElement('span');
-        clue.className = 'end-clue';
-        clue.textContent = `(${entry.clue}) `;
-        li.append(clue);
-      }
+      // Both clues ride along: the word with its clue, the final
+      // survivor with its own — START (to begin) → TART (a small pie).
+      const clueSpan = (text) => {
+        const span = document.createElement('span');
+        span.className = 'end-clue';
+        span.textContent = ` (${text})`;
+        return span;
+      };
+      li.append(document.createTextNode(entry.word));
+      if (entry.wordClue) li.append(clueSpan(entry.wordClue));
+      entry.survivors.forEach((survivor, index) => {
+        li.append(document.createTextNode(` → ${survivor}`));
+        if (index === entry.survivors.length - 1 && entry.clue) li.append(clueSpan(entry.clue));
+      });
+      li.append(document.createTextNode(' '));
       const pts = document.createElement('span');
       pts.className = 'pts';
       pts.textContent = `+${entry.points}`;
