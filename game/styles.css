@@ -45,7 +45,7 @@ body.alarm #spotlight {
 #stage {
   max-width: 1020px;
   margin: 0 auto;
-  padding: 8px 24px 14px;
+  padding: 6px 24px 8px;
   position: relative;
 }
 
@@ -55,15 +55,15 @@ body.alarm #spotlight {
 
 #masthead h1 {
   margin: 0;
-  font-size: 2.45rem;
+  font-size: 2.2rem;
   letter-spacing: 0.14em;
   color: var(--brass-bright);
   text-shadow: 0 2px 0 #7a5c1e, 0 6px 22px rgba(0, 0, 0, 0.6);
 }
 
 #tagline {
-  margin: 4px 0 0;
-  font-size: 1.15rem;
+  margin: 3px 0 0;
+  font-size: 1.08rem;
   font-weight: bold;
   color: var(--cream);
 }
@@ -89,7 +89,7 @@ body.alarm #spotlight {
   background: var(--panel);
   border: 1px solid var(--brass);
   border-radius: 10px;
-  padding: 6px 10px;
+  padding: 4px 10px;
   text-align: center;
 }
 
@@ -146,7 +146,7 @@ body.alarm #spotlight {
   display: flex;
   align-items: stretch;
   gap: 12px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 #thief-banner {
@@ -228,40 +228,123 @@ body.alarm #spotlight {
 
 .sack-empty { color: var(--cream-dim); font-size: 0.85rem; font-style: italic; }
 
-/* ---- clue card ---- */
+/* ---- vault pips ---- */
 
-#clue-card {
-  margin-top: 12px;
+/* One rivet per vault under the timer: gold struck solid for a clean
+   lock, red for a strike, dim for a skip, a pulsing brass ring on
+   the vault in play, hollow for the vaults still to come. */
+#vault-pips {
   display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 7px;
+}
+
+.pip {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  background: rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.pip.done {
+  background: radial-gradient(circle at 35% 30%, var(--brass-bright), var(--brass) 60%, #7a5c1e);
+  box-shadow: 0 0 7px rgba(240, 205, 122, 0.55);
+}
+
+.pip.strike {
+  border-color: var(--red);
+  background: radial-gradient(circle at 35% 30%, #ff7a7e, var(--red) 60%, #7a1116);
+  box-shadow: 0 0 7px rgba(229, 72, 77, 0.5);
+}
+
+.pip.skipped { border-color: #5a6480; background: rgba(90, 100, 128, 0.35); }
+
+.pip.current {
+  border-color: var(--brass-bright);
+  background: radial-gradient(circle at 35% 30%, rgba(240, 205, 122, 0.5), rgba(201, 162, 75, 0.15));
+  animation: pip-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pip-pulse {
+  0%, 100% { box-shadow: 0 0 3px rgba(240, 205, 122, 0.35); }
+  50% { box-shadow: 0 0 11px rgba(240, 205, 122, 0.85); }
+}
+
+/* ---- next-vault chip ---- */
+
+#sack-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 210px;
+  max-width: 300px;
+}
+
+#sack-col #sack { min-width: 0; max-width: none; flex: 1; }
+
+#next-vault {
+  background: rgba(13, 23, 48, 0.92);
+  border: 1px dashed var(--brass);
+  border-radius: 9px;
+  padding: 4px 8px;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: bold;
+  letter-spacing: 0.14em;
+  color: var(--brass-bright);
+  white-space: nowrap;
+}
+
+/* ---- clue cards ---- */
+
+/* Two locks, two cards side by side: the word's clue on the left,
+   the survivor's on the right, each with its label struck above the
+   clue in brass. */
+#clue-row {
+  margin-top: 10px;
+  display: flex;
+  gap: 12px;
+}
+
+.clue-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 1px;
   background: linear-gradient(180deg, rgba(22, 35, 74, 0.95), rgba(10, 18, 40, 0.95));
   border: 2px solid var(--brass);
-  border-left: 8px solid var(--brass-bright);
   border-radius: 12px;
-  padding: 7px 18px;
+  padding: 5px 14px 6px;
   text-align: center;
 }
 
-#clue-label {
-  font-size: 0.78rem;
+#word-clue-card { border-bottom: 5px solid var(--brass-bright); }
+#survivor-clue-card { border-bottom: 5px solid var(--red); }
+
+.clue-label {
+  font-size: 0.7rem;
   font-weight: bold;
   letter-spacing: 0.22em;
   color: var(--brass);
   white-space: nowrap;
 }
 
-#clue-text {
-  font-size: 1.55rem;
+.clue-text {
+  font-size: 1.32rem;
   font-weight: bold;
   font-style: italic;
   color: var(--cream);
+  line-height: 1.15;
 }
 
 /* ---- vault dials ---- */
 
-#word-zone { margin-top: 5px; text-align: center; min-height: 72px; }
+#word-zone { margin-top: 4px; text-align: center; min-height: 64px; }
 
 #word-tiles {
   position: relative;
@@ -269,7 +352,7 @@ body.alarm #spotlight {
   justify-content: center;
   align-items: center;
   gap: 8px;
-  min-height: 72px;
+  min-height: 64px;
 }
 
 /* A slim brass rail runs behind the played dials. */
@@ -298,8 +381,8 @@ body.alarm #spotlight {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 68px;
-  height: 68px;
+  width: 62px;
+  height: 62px;
   flex: none;
   background: radial-gradient(circle at 35% 28%, #6f5827 0%, #3d2f12 40%, #1f1707 74%, #120d04 100%);
   color: #ffe9b0;
@@ -326,7 +409,7 @@ body.alarm #spotlight {
 .dial-letter {
   position: relative;
   z-index: 1;
-  font-size: 1.95rem;
+  font-size: 1.8rem;
   font-weight: 800;
   line-height: 0.95;
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85), 0 -1px 0 rgba(255, 232, 170, 0.35), 0 0 10px rgba(240, 205, 122, 0.3);
@@ -383,14 +466,14 @@ body.alarm #spotlight {
 
 /* ---- survivor preview ---- */
 
-#preview-zone { text-align: center; margin-top: 2px; min-height: 150px; }
+#preview-zone { text-align: center; margin-top: 2px; min-height: 158px; }
 
-#feedback-lines { margin-top: 5px; }
+#feedback-lines { margin-top: 4px; }
 
 .feedback-line {
-  font-size: 1.08rem;
+  font-size: 1.02rem;
   font-weight: bold;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .feedback-line.ok { color: var(--green); }
@@ -401,7 +484,7 @@ body.alarm #spotlight {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
 .survivor-label {
@@ -422,8 +505,8 @@ body.alarm #spotlight {
   display: inline-flex;
   align-items: center;
   gap: 14px;
-  min-height: 54px;
-  padding: 10px 26px 10px 16px;
+  min-height: 48px;
+  padding: 8px 26px 8px 16px;
   background: linear-gradient(180deg, #2b3452 0%, #141b31 46%, #0a1022 100%);
   border: 2px solid var(--brass);
   border-radius: 12px;
@@ -475,7 +558,7 @@ body.alarm #spotlight {
 .plate-letter {
   position: relative;
   padding: 0 2px;
-  font-size: 2rem;
+  font-size: 1.85rem;
   font-weight: 800;
   line-height: 1;
   color: var(--cream);
@@ -535,7 +618,7 @@ body.alarm #spotlight {
   color: #f3c9c9;
 }
 
-.vault-plate.small { min-height: 41px; gap: 10px; padding: 7px 20px 7px 12px; border-radius: 10px; }
+.vault-plate.small { min-height: 37px; gap: 10px; padding: 5px 20px 5px 12px; border-radius: 10px; }
 .vault-plate.small .plate-letters { gap: 8px; }
 .vault-plate.small .plate-letter { font-size: 1.45rem; }
 .vault-plate.small .plate-letter.doomed::after { font-size: 1.12rem; }
@@ -580,17 +663,35 @@ body.alarm #spotlight {
 }
 
 .rack-dial {
-  width: 62px;
-  height: 62px;
+  width: 57px;
+  height: 57px;
   cursor: pointer;
   font-family: inherit;
   padding: 0;
 }
 
-.rack-dial .dial-letter { font-size: 1.75rem; }
+.rack-dial .dial-letter { font-size: 1.6rem; }
 
 .rack-dial:hover:not(:disabled) { transform: translateY(-3px); }
 .rack-dial:disabled { opacity: 0.28; filter: grayscale(0.45); cursor: default; transform: none; }
+
+/* A dial the hint eliminated: darkened and struck with a small red ✗
+   at its rim — dismissed as a decoy, not merely spent. */
+.rack-dial.eliminated { opacity: 0.5; filter: grayscale(0.85) brightness(0.55); }
+
+.rack-dial.eliminated::after {
+  content: "✗";
+  position: absolute;
+  right: -3px;
+  top: -5px;
+  z-index: 3;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1;
+  color: #ff3b42;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(229, 72, 77, 0.6);
+  pointer-events: none;
+}
 
 #word-tiles .dial { cursor: pointer; }
 
@@ -598,15 +699,15 @@ body.alarm #spotlight {
   display: flex;
   justify-content: center;
   gap: 12px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 #controls button, .panel button {
   font-family: inherit;
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   font-weight: bold;
   letter-spacing: 0.06em;
-  padding: 12px 26px;
+  padding: 10px 24px;
   border-radius: 12px;
   border: 2px solid var(--brass);
   cursor: pointer;
@@ -619,6 +720,13 @@ body.alarm #spotlight {
   color: var(--ink);
   border-color: #7a5c1e;
   box-shadow: 0 4px 0 #7a5c1e;
+}
+
+/* The hint is bought with points, so it wears the thief's red. */
+#btn-hint {
+  border-color: var(--red);
+  color: #ffd7d9;
+  background: linear-gradient(180deg, #3a1020, #240a16);
 }
 
 #controls button:disabled { opacity: 0.4; cursor: default; }
@@ -635,10 +743,10 @@ kbd {
 
 #message {
   text-align: center;
-  font-size: 1.02rem;
+  font-size: 1rem;
   color: var(--cream-dim);
-  min-height: 1.4em;
-  margin-top: 7px;
+  min-height: 1.35em;
+  margin-top: 5px;
 }
 
 /* ---- panels ---- */
@@ -651,32 +759,33 @@ kbd {
   align-items: center;
   justify-content: center;
   background: radial-gradient(80% 70% at 50% 35%, rgba(22, 35, 74, 0.97), rgba(7, 13, 31, 0.99));
-  padding: 24px;
+  padding: 14px 24px;
   text-align: center;
   z-index: 10;
+  overflow-y: auto;
 }
 
 .panel.hidden { display: none; }
 
 .panel h2 {
   margin: 0;
-  font-size: 3rem;
+  font-size: 2.3rem;
   letter-spacing: 0.14em;
   color: var(--brass-bright);
   text-shadow: 0 2px 0 #7a5c1e;
 }
 
-.panel-tagline { font-size: 1.1rem; font-weight: bold; margin: 6px 0 16px; }
+.panel-tagline { font-size: 1.05rem; font-weight: bold; margin: 4px 0 10px; }
 
 .howto-box {
   max-width: 720px;
   background: var(--panel);
   border: 2px solid var(--brass);
   border-radius: 16px;
-  padding: 20px 28px;
+  padding: 13px 24px;
   text-align: left;
-  font-size: 1.02rem;
-  line-height: 1.5;
+  font-size: 0.95rem;
+  line-height: 1.42;
 }
 
 .howto-box h3 {
@@ -687,13 +796,42 @@ kbd {
   font-size: 1.1rem;
 }
 
+.example-clues {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  flex-wrap: wrap;
+}
+
+.example-clue-card {
+  background: linear-gradient(180deg, rgba(22, 35, 74, 0.95), rgba(10, 18, 40, 0.95));
+  border: 2px solid var(--brass);
+  border-bottom: 4px solid var(--brass-bright);
+  border-radius: 10px;
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: bold;
+  letter-spacing: 0.14em;
+  color: var(--brass);
+}
+
+.example-clue-card:last-child { border-bottom-color: var(--red); }
+
+.example-clue-card em {
+  color: var(--cream);
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+
 .example {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin: 14px 0;
+  margin: 7px 0;
   font-size: 1.3rem;
+  flex-wrap: wrap;
 }
 
 .example-dials { display: inline-flex; gap: 4px; }
@@ -712,12 +850,12 @@ kbd {
 .example-breakdown { text-align: center; color: var(--cream-dim); margin: 0 0 6px; }
 .example-breakdown strong { color: var(--brass-bright); }
 
-.rules { margin: 8px 0; padding-left: 22px; }
-.rules li { margin: 5px 0; }
+.rules { margin: 6px 0; padding-left: 22px; }
+.rules li { margin: 3px 0; }
 
 .controls-line { text-align: center; color: var(--cream-dim); margin-bottom: 0; }
 
-#btn-play, #btn-again { margin-top: 20px; font-size: 1.5rem; padding: 14px 48px; }
+#btn-play, #btn-again { margin-top: 12px; font-size: 1.35rem; padding: 10px 44px; }
 
 /* ---- end panel ---- */
 
@@ -751,14 +889,14 @@ kbd {
 #end-rounds {
   list-style: none;
   margin: 0;
-  padding: 14px 22px;
+  padding: 12px 20px;
   background: var(--panel);
   border: 2px solid var(--brass);
   border-radius: 14px;
   text-align: left;
-  font-size: 1.05rem;
-  line-height: 1.55;
-  min-width: 520px;
+  font-size: 0.97rem;
+  line-height: 1.5;
+  min-width: 600px;
 }
 
 #end-rounds .pts { color: var(--brass-bright); font-weight: bold; }
@@ -797,6 +935,7 @@ kbd {
   .plate-letter { font-size: 1.5rem; }
   .vault-plate { gap: 9px; padding: 8px 20px 8px 11px; }
   #thief-banner { font-size: 1.15rem; }
-  #sack { min-width: 150px; }
+  #sack-col { min-width: 150px; }
+  #clue-row { flex-direction: column; }
   #end-rounds { min-width: 0; width: 100%; }
 }
