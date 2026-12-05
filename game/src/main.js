@@ -1,164 +1,300 @@
-// main.js — Twin Truth boot and input. Owns the screen state machine
-// (title → playing → end), the per-round countdown timer, letter-rack taps,
-// keyboard shortcuts, and best-score persistence. All rules live in engine.js;
-// all drawing in render.js.
+// main.js — the game loop and the player's hands. This file owns the
+// state, listens for taps and keys, runs the clock, and decides what a
+// lock, a skip or a strike means. Rendering, rules, scoring and sound
+// all live in their own modules; main.js just conducts them.
 
-import { newGame, applyGuess, applyHint, applyLock, applySkip, applyTimeout, advance, currentPuzzle } from "./engine.js";
-import { renderTitle, renderPlay, renderEnd } from "./render.js";
-import { stagePlay, stageEnd } from "./shots.js";
-import { playKey, playPartial, playSolved, playWrong, playTick, playGameOver } from "./audio.js";
+import { validateChain } from './thief.js';
+import { createRun, scoreLock, gradeRun, TOTAL_ROUNDS, ROUND_SECONDS, MAX_STRIKES, MAX_SKIPS } from './rounds.js';
+import { renderAll, renderTimer, showPanel, animateSteal, flashAlarm, renderEnd, currentWord, currentRound } from './render.js';
+import { playTile, playUntile, playLock, playSteal, playAlarm, playSkip, playTick, playGrade } from './audio.js';
+import { shotFromUrl, prepareShot } from './shots.js';
 
-const root = document.getElementById("app");
-const params = new URLSearchParams(location.search);
-const seed = Number(params.get("seed")) || 42;
-const shot = params.get("shot");
+const state = {
+  screen: 'howto',
+  seed: 1,
+  run: [],
+  roundIndex: 0,
+  score: 0,
+  strikes: 0,
+  skipsLeft: MAX_SKIPS,
+  streak: 0,
+  sack: [],
+  history: [],
+  wordTiles: [],
+  secondsLeft: ROUND_SECONDS,
+  locked: false,
+  frozen: false,
+  message: '',
+  lastTickSecond: ROUND_SECONDS,
+};
 
-let game = null;
-let typed = "";
-let timerId = null;
-let lastTickSecond = -1;
-let playCount = 0;
-
-function bestScore() {
-  try { return Number(localStorage.getItem("twin-truth-best")) || 0; } catch { return 0; }
+function render() {
+  renderAll(state, pickTile);
 }
 
-function saveBest(score) {
-  try {
-    if (score > bestScore()) localStorage.setItem("twin-truth-best", String(score));
-  } catch { /* storage unavailable: the game still plays */ }
+function newRun(seed) {
+  state.seed = seed;
+  state.run = createRun(seed);
+  state.roundIndex = 0;
+  state.score = 0;
+  state.strikes = 0;
+  state.skipsLeft = MAX_SKIPS;
+  state.streak = 0;
+  state.sack = [];
+  state.history = [];
+  state.wordTiles = [];
+  state.secondsLeft = ROUND_SECONDS;
+  state.locked = false;
+  state.message = 'The thief has announced his theft. Build a word he cannot ruin.';
+  state.lastTickSecond = ROUND_SECONDS;
 }
 
-function stopTimer() {
-  if (timerId) { clearInterval(timerId); timerId = null; }
+function startRound() {
+  state.wordTiles = [];
+  state.secondsLeft = ROUND_SECONDS;
+  state.locked = false;
+  state.lastTickSecond = ROUND_SECONDS;
+  const round = currentRound(state);
+  state.message =
+    round.tier >= 3
+      ? 'A chain vault — the thief steals twice. Every survivor must be real.'
+      : 'Build a word from the rack. Both words must be real.';
+  render();
 }
 
-// The countdown updates only the timer bar and its label — never the whole screen,
-// so the guess input keeps its focus and caret while the player types.
-function paintTimer() {
-  const fill = root.querySelector(".timer-fill");
-  const label = root.querySelector(".timer-label");
-  if (!fill || !label || !game) return;
-  fill.style.width = `${Math.max(0, (game.secondsLeft / 25) * 100)}%`;
-  fill.classList.toggle("low", game.secondsLeft <= 5);
-  label.textContent = `${Math.ceil(game.secondsLeft)}s`;
-}
-
-function startTimer() {
-  stopTimer();
-  lastTickSecond = -1;
-  timerId = setInterval(() => {
-    if (!game || game.phase !== "playing") return;
-    game.secondsLeft -= 0.1;
-    const whole = Math.ceil(game.secondsLeft);
-    if (whole <= 5 && whole !== lastTickSecond) { lastTickSecond = whole; playTick(); }
-    if (game.secondsLeft <= 0) {
-      game.secondsLeft = 0;
-      applyTimeout(game);
-      playWrong();
-      showPlay();
-      return;
-    }
-    paintTimer();
-  }, 100);
-}
-
-function showPlay() {
-  renderPlay(root, game, typed, handlers);
-}
-
-function finishIfOver() {
-  if (game.phase === "over") {
-    stopTimer();
-    saveBest(game.score);
-    playGameOver(game.won);
-    renderEnd(root, game, handlers);
-    return true;
+function advance() {
+  state.roundIndex++;
+  if (state.roundIndex >= TOTAL_ROUNDS || state.strikes >= MAX_STRIKES) {
+    endRun();
+    return;
   }
-  return false;
+  startRound();
 }
 
-const handlers = {
-  onPlay() {
-    playCount += 1;
-    game = newGame(seed + playCount - 1);
-    typed = "";
-    showPlay();
-    startTimer();
+function endRun() {
+  state.screen = 'end';
+  state.locked = true;
+  const cleared = state.history.filter((entry) => entry.kind === 'locked').length;
+  renderEnd(state, gradeRun(state.score, state.strikes, cleared));
+  showPanel('end');
+  playGrade();
+}
+
+// ---- building a word -------------------------------------------------------
+
+function pickTile(rackId) {
+  if (state.screen !== 'play' || state.locked) return;
+  const tile = currentRound(state).rack.find((t) => t.id === rackId);
+  if (!tile || tile.used || state.wordTiles.length >= 9) return;
+  tile.used = true;
+  state.wordTiles.push({ rackId, letter: tile.letter });
+  playTile();
+  render();
+}
+
+function typeLetter(letter) {
+  const tile = currentRound(state).rack.find((t) => !t.used && t.letter === letter);
+  if (tile) pickTile(tile.id);
+}
+
+function removeWordTile(index) {
+  if (state.screen !== 'play' || state.locked) return;
+  const [removed] = state.wordTiles.splice(index, 1);
+  if (!removed) return;
+  const tile = currentRound(state).rack.find((t) => t.id === removed.rackId);
+  if (tile) tile.used = false;
+  playUntile();
+  render();
+}
+
+function clearWord() {
+  if (state.screen !== 'play' || state.locked) return;
+  for (const tile of currentRound(state).rack) tile.used = false;
+  state.wordTiles = [];
+  playUntile();
+  render();
+}
+
+// ---- the three decisions ---------------------------------------------------
+
+async function lockWord() {
+  if (state.screen !== 'play' || state.locked) return;
+  const word = currentWord(state);
+  if (word.length < 3) {
+    state.message = 'Build a word of at least three letters first.';
+    render();
+    return;
+  }
+  const round = currentRound(state);
+  const verdict = validateChain(word, round.entry.plan);
+  state.locked = true;
+  render();
+
+  if (verdict.ok) {
+    state.streak++;
+    const scored = scoreLock(word, verdict.survivors, state.secondsLeft, state.streak);
+    state.score += scored.total;
+    state.history.push({ kind: 'locked', word, survivors: verdict.survivors, points: scored.total });
+    playSteal();
+    await animateSteal(state);
+    state.sack.push(...verdict.stolen);
+    playLock();
+    state.message = `${word} survives as ${verdict.survivors.join(' → ')}. +${scored.total} points.`;
+    render();
+    setTimeout(advance, 650);
+  } else {
+    state.strikes++;
+    state.streak = 0;
+    state.history.push({ kind: 'strike', word, survivors: verdict.survivors, points: 0 });
+    playAlarm();
+    flashAlarm();
+    state.message = verdict.wordOk
+      ? `Alarm! ${verdict.survivors.join(' → ') || 'Nothing'} is not a real word. Strike ${state.strikes} of ${MAX_STRIKES}.`
+      : `Alarm! ${word} is not a real word. Strike ${state.strikes} of ${MAX_STRIKES}.`;
+    render();
+    setTimeout(advance, 1100);
+  }
+}
+
+function skipRound() {
+  if (state.screen !== 'play' || state.locked || state.skipsLeft <= 0) return;
+  state.skipsLeft--;
+  state.streak = 0;
+  state.history.push({ kind: 'skipped', word: currentWord(state), survivors: [], points: 0 });
+  playSkip();
+  state.message = 'Skipped. The thief shrugs and waits at the next vault.';
+  render();
+  state.locked = true;
+  setTimeout(advance, 550);
+}
+
+function timeOut() {
+  if (state.locked) return;
+  state.locked = true;
+  state.strikes++;
+  state.streak = 0;
+  state.history.push({ kind: 'timeout', word: currentWord(state), survivors: [], points: 0 });
+  playAlarm();
+  flashAlarm();
+  state.message = `Out of time! Strike ${state.strikes} of ${MAX_STRIKES}.`;
+  render();
+  setTimeout(advance, 1100);
+}
+
+// ---- clock -----------------------------------------------------------------
+
+setInterval(() => {
+  if (state.screen !== 'play' || state.locked || state.frozen) return;
+  state.secondsLeft = Math.max(0, state.secondsLeft - 0.1);
+  const whole = Math.ceil(state.secondsLeft);
+  if (whole !== state.lastTickSecond) {
+    state.lastTickSecond = whole;
+    if (whole <= 5 && whole > 0) playTick();
+  }
+  renderTimer(state);
+  if (state.secondsLeft <= 0) timeOut();
+}, 100);
+
+// ---- input wiring ----------------------------------------------------------
+
+document.getElementById('btn-lock').addEventListener('click', lockWord);
+document.getElementById('btn-skip').addEventListener('click', skipRound);
+document.getElementById('btn-clear').addEventListener('click', clearWord);
+document.getElementById('btn-play').addEventListener('click', () => {
+  state.screen = 'play';
+  showPanel('play');
+  startRound();
+});
+document.getElementById('btn-again').addEventListener('click', () => {
+  newRun(Math.floor(Math.random() * 100000) + 1);
+  state.screen = 'play';
+  showPanel('play');
+  startRound();
+});
+document.getElementById('word-tiles').addEventListener('click', (event) => {
+  const tile = event.target.closest('[data-index]');
+  if (tile) removeWordTile(Number(tile.dataset.index));
+});
+
+document.addEventListener('keydown', (event) => {
+  if (state.screen !== 'play') return;
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    lockWord();
+  } else if (event.key === 'Backspace') {
+    event.preventDefault();
+    removeWordTile(state.wordTiles.length - 1);
+  } else if (event.key === 'Escape') {
+    clearWord();
+  } else if (/^[a-zA-Z]$/.test(event.key)) {
+    const letter = event.key.toUpperCase();
+    // S means skip — unless an S tile is waiting to be played, in which
+    // case the player almost certainly wants the letter. The SKIP button
+    // always skips.
+    const sWaiting = currentRound(state).rack.some((t) => !t.used && t.letter === 'S');
+    if (letter === 'S' && !sWaiting) skipRound();
+    else typeLetter(letter);
+  }
+});
+
+// ---- shot controls (used only by shots.js) ---------------------------------
+
+const shotControls = {
+  freeze() {
+    state.frozen = true;
   },
-  onPlayAgain() {
-    handlers.onPlay();
+  newRun(seed) {
+    newRun(seed);
   },
-  onType(value) {
-    typed = value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, currentPuzzle(game).word.length);
-    playKey();
-    showPlay();
+  forceRound(roundNumber, entry, rack) {
+    state.roundIndex = roundNumber - 1;
+    state.run[state.roundIndex] = { round: roundNumber, tier: entry.plan.length === 2 && entry.plan[0].length === 1 ? 3 : 2, entry, rack };
+    state.wordTiles = [];
   },
-  onRackTap(letter) {
-    if (!game || game.phase !== "playing") return;
-    if (typed.length >= currentPuzzle(game).word.length) return;
-    typed += letter;
-    playKey();
-    showPlay();
+  setWord(word) {
+    state.wordTiles = [];
+    for (const tile of currentRound(state).rack) tile.used = false;
+    for (const letter of word) {
+      const tile = currentRound(state).rack.find((t) => !t.used && t.letter === letter);
+      if (!tile) break;
+      tile.used = true;
+      state.wordTiles.push({ rackId: tile.id, letter });
+    }
   },
-  onRemoveAt(index) {
-    if (!game || game.phase !== "playing") return;
-    typed = typed.slice(0, index) + typed.slice(index + 1);
-    playKey();
-    showPlay();
+  setVitals(vitals) {
+    Object.assign(state, vitals);
   },
-  onCheck() {
-    if (!game || game.phase !== "playing") return;
-    const verdict = applyGuess(game, typed);
-    if (verdict.kind === "both") { playSolved(); typed = ""; }
-    else if (verdict.kind === "one") { playPartial(); typed = ""; }
-    else if (verdict.kind === "none") { playWrong(); typed = ""; }
-    showPlay();
+  setHistory(history) {
+    state.history = history;
   },
-  onLock(side) {
-    if (!game || game.phase !== "playing") return;
-    if (applyLock(game, side)) playPartial();
-    showPlay();
+  setMessage(message) {
+    state.message = message;
   },
-  onHint() {
-    if (!game || game.phase !== "playing") return;
-    if (applyHint(game) >= 0) playPartial();
-    showPlay();
+  showHowto() {
+    state.screen = 'howto';
+    render();
+    showPanel('howto');
   },
-  onSkip() {
-    if (!game || game.phase !== "playing") return;
-    applySkip(game);
-    playWrong();
-    typed = "";
-    showPlay();
+  showPlay() {
+    state.screen = 'play';
+    showPanel('play');
+    render();
   },
-  onNext() {
-    if (!game) return;
-    advance(game);
-    typed = "";
-    if (!finishIfOver()) showPlay();
+  showEnd() {
+    endRun();
   },
 };
 
-document.addEventListener("keydown", (event) => {
-  if (!game || game.phase !== "playing") return;
-  if (event.target && event.target.classList.contains("guess-input")) return;
-  const key = event.key.toLowerCase();
-  if (key === "h") handlers.onHint();
-  else if (key === "s") handlers.onSkip();
-});
+// ---- boot ------------------------------------------------------------------
 
-// Screenshot staging: ?shot=title|play|feedback|solved|end renders that exact state.
-if (shot === "title") {
-  renderTitle(root, 1240, handlers);
-} else if (shot === "play" || shot === "feedback" || shot === "solved") {
-  const staged = stagePlay(seed, shot === "play" ? "play" : shot);
-  game = staged.game;
-  typed = staged.typed;
-  showPlay();
-} else if (shot === "end") {
-  game = stageEnd(seed);
-  renderEnd(root, game, handlers);
+const shot = shotFromUrl();
+if (shot) {
+  prepareShot(shotControls, shot);
 } else {
-  renderTitle(root, bestScore(), handlers);
+  const params = new URLSearchParams(window.location.search);
+  const seedParam = Number.parseInt(params.get('seed') || '', 10);
+  newRun(Number.isFinite(seedParam) ? seedParam : Math.floor(Math.random() * 100000) + 1);
+  state.screen = 'howto';
+  render();
+  showPanel('howto');
 }
