@@ -4,7 +4,7 @@
 // all live in their own modules; main.js just conducts them.
 
 import { validateChain } from './thief.js';
-import { createRun, scoreLock, gradeRun, TOTAL_ROUNDS, ROUND_SECONDS, MAX_STRIKES, MAX_SKIPS } from './rounds.js';
+import { createRun, scoreLock, gradeRun, applyHintCost, hintEliminations, HINT_COST, TOTAL_ROUNDS, ROUND_SECONDS, MAX_STRIKES, MAX_SKIPS } from './rounds.js';
 import { renderAll, renderTimer, showPanel, animateSteal, flashAlarm, renderEnd, currentWord, currentRound } from './render.js';
 import { playTile, playUntile, playLock, playSteal, playAlarm, playSkip, playTick, playGrade } from './audio.js';
 import { shotFromUrl, prepareShot } from './shots.js';
@@ -24,6 +24,7 @@ const state = {
   secondsLeft: ROUND_SECONDS,
   locked: false,
   frozen: false,
+  hintUsed: false,
   message: '',
   lastTickSecond: ROUND_SECONDS,
 };
@@ -45,7 +46,7 @@ function newRun(seed) {
   state.wordTiles = [];
   state.secondsLeft = ROUND_SECONDS;
   state.locked = false;
-  state.message = 'The thief has announced his theft — and the clue is posted. Build a word he cannot ruin.';
+  state.message = 'The thief has announced his theft — and both clues are posted. Build a word he cannot ruin.';
   state.lastTickSecond = ROUND_SECONDS;
 }
 
@@ -53,12 +54,13 @@ function startRound() {
   state.wordTiles = [];
   state.secondsLeft = ROUND_SECONDS;
   state.locked = false;
+  state.hintUsed = false;
   state.lastTickSecond = ROUND_SECONDS;
   const round = currentRound(state);
   state.message =
     round.tier >= 3
-      ? 'A chain vault — the thief steals twice. Every survivor must be real, and the last must fit the clue.'
-      : 'Build a word from the rack. Both words must be real — and the survivor must fit the clue.';
+      ? 'A chain vault — the thief steals twice. Your word must fit its clue, and the last survivor must fit its own.'
+      : 'Build a word that fits the first clue — and whose survivor fits the second.';
   render();
 }
 
@@ -85,7 +87,7 @@ function endRun() {
 function pickTile(rackId) {
   if (state.screen !== 'play' || state.locked) return;
   const tile = currentRound(state).rack.find((t) => t.id === rackId);
-  if (!tile || tile.used || state.wordTiles.length >= 9) return;
+  if (!tile || tile.used || tile.eliminated || state.wordTiles.length >= 9) return;
   tile.used = true;
   state.wordTiles.push({ rackId, letter: tile.letter });
   playTile();
@@ -93,7 +95,7 @@ function pickTile(rackId) {
 }
 
 function typeLetter(letter) {
-  const tile = currentRound(state).rack.find((t) => !t.used && t.letter === letter);
+  const tile = currentRound(state).rack.find((t) => !t.used && !t.eliminated && t.letter === letter);
   if (tile) pickTile(tile.id);
 }
 
@@ -126,7 +128,7 @@ async function lockWord() {
     return;
   }
   const round = currentRound(state);
-  const verdict = validateChain(word, round.entry.plan, round.entry.answers);
+  const verdict = validateChain(word, round.entry.plan, round.entry.answers, round.entry.wordAnswers);
   state.locked = true;
   render();
 
@@ -134,12 +136,12 @@ async function lockWord() {
     state.streak++;
     const scored = scoreLock(word, verdict.survivors, state.secondsLeft, state.streak);
     state.score += scored.total;
-    state.history.push({ kind: 'locked', word, survivors: verdict.survivors, points: scored.total, clue: round.entry.clue });
+    state.history.push({ kind: 'locked', word, survivors: verdict.survivors, points: scored.total, clue: round.entry.clue, wordClue: round.entry.wordClue });
     playSteal();
     await animateSteal(state);
     state.sack.push(...verdict.stolen);
     playLock();
-    state.message = `${word} survives as ${verdict.survivors.join(' → ')} — and it fits the clue. +${scored.total} points.`;
+    state.message = `${word} survives as ${verdict.survivors.join(' → ')} — both clues fit. +${scored.total} points.`;
     render();
     setTimeout(advance, 650);
   } else {
@@ -150,12 +152,34 @@ async function lockWord() {
     flashAlarm();
     state.message = !verdict.wordOk
       ? `Alarm! ${word} is not a real word. Strike ${state.strikes} of ${MAX_STRIKES}.`
-      : !verdict.stagesOk
-        ? `Alarm! ${verdict.survivors.join(' → ') || 'Nothing'} is not a real word. Strike ${state.strikes} of ${MAX_STRIKES}.`
-        : `Alarm! ${verdict.finalSurvivor} is a real word — but it does not mean “${round.entry.clue}”. Strike ${state.strikes} of ${MAX_STRIKES}.`;
+      : !verdict.wordClueOk
+        ? `Alarm! ${word} is a real word — but your word must mean “${round.entry.wordClue}”. Strike ${state.strikes} of ${MAX_STRIKES}.`
+        : !verdict.stagesOk
+          ? `Alarm! ${verdict.survivors.join(' → ') || 'Nothing'} is not a real word. Strike ${state.strikes} of ${MAX_STRIKES}.`
+          : `Alarm! ${verdict.finalSurvivor} is a real word — but it does not mean “${round.entry.clue}”. Strike ${state.strikes} of ${MAX_STRIKES}.`;
     render();
     setTimeout(advance, 1100);
   }
+}
+
+// One hint per vault: −30 off the banked score (never below zero)
+// eliminates two rack dials the bank's solution does not need. The
+// eliminated dials darken with a ✗ and leave play; the solution's
+// letters are never among them.
+function useHint() {
+  if (state.screen !== 'play' || state.locked || state.hintUsed) return;
+  const round = currentRound(state);
+  const ids = hintEliminations(round.entry, round.rack, state.wordTiles);
+  if (ids.length === 0) return;
+  for (const tile of round.rack) {
+    if (ids.includes(tile.id)) tile.eliminated = true;
+  }
+  state.hintUsed = true;
+  state.score = applyHintCost(state.score);
+  playSkip();
+  const letters = ids.map((id) => round.rack.find((t) => t.id === id).letter).join(' and ');
+  state.message = `Hint −${HINT_COST}: the ${letters} dials are decoys — eliminated.`;
+  render();
 }
 
 function skipRound() {
@@ -200,6 +224,7 @@ setInterval(() => {
 // ---- input wiring ----------------------------------------------------------
 
 document.getElementById('btn-lock').addEventListener('click', lockWord);
+document.getElementById('btn-hint').addEventListener('click', useHint);
 document.getElementById('btn-skip').addEventListener('click', skipRound);
 document.getElementById('btn-clear').addEventListener('click', clearWord);
 document.getElementById('btn-play').addEventListener('click', () => {
@@ -230,11 +255,13 @@ document.addEventListener('keydown', (event) => {
     clearWord();
   } else if (/^[a-zA-Z]$/.test(event.key)) {
     const letter = event.key.toUpperCase();
-    // S means skip — unless an S tile is waiting to be played, in which
-    // case the player almost certainly wants the letter. The SKIP button
-    // always skips.
-    const sWaiting = currentRound(state).rack.some((t) => !t.used && t.letter === 'S');
-    if (letter === 'S' && !sWaiting) skipRound();
+    // S means skip and H means hint — unless a dial with that letter
+    // is waiting to be played, in which case the player almost
+    // certainly wants the letter (HEART must stay typeable). The SKIP
+    // and HINT buttons always do their jobs.
+    const waiting = (l) => currentRound(state).rack.some((t) => !t.used && !t.eliminated && t.letter === l);
+    if (letter === 'S' && !waiting('S')) skipRound();
+    else if (letter === 'H' && !waiting('H')) useHint();
     else typeLetter(letter);
   }
 });
@@ -271,6 +298,10 @@ const shotControls = {
   },
   setMessage(message) {
     state.message = message;
+  },
+  useHint() {
+    state.screen = 'play';
+    useHint();
   },
   showHowto() {
     state.screen = 'howto';
