@@ -1,48 +1,24 @@
 # WORDTHIEF
 
-Play a word. The thief steals letters. What survives must fit the clue.
-
 [![make.fun](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
-[![rank](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
-[![reward](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![rank](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/emasinves0-commits/twin-truth/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![reward](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/emasinves0-commits/twin-truth/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+
+A word game about survival under attack: your word must live through the theft of its letters. Every vault steals letters from the word you are building — the full word must match its clue, and the survivor left behind after the theft must still be a real word that matches its own clue.
+
+Entry for the make.fun bounty [Build a word game people want to play](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01).
+
+## The game
+
+Ten escalating vaults: the thief takes one letter, then two, then chains of thefts, then two letters and a chain together. A round brass dial tracks the vault, a wax-sealed survivor plate shows what is left of your word, letter values score your answer, a hint costs 30 points, progress pips mark the vaults you have cracked, and a next-vault chip previews what the thief will do next. The wordlist holds 13,603 words and the bank holds 55 tested entries.
 
 ## How to play
 
-Every vault, the thief announces his theft **before** you play — "STEALS
-LETTERS 1 + 5" — and the vault posts a clue: "THE SURVIVOR MUST MEAN:
-a small pie". Build a word from the rack of ten tiles. When you lock it
-in, he steals those letters. What is left behind must be a real word
-**and** mean what the clue says. Three checks run live as you build —
-your word is real, the survivor is real, the survivor fits the clue —
-each lit green or red, with the score breakdown underneath.
+1. Read the clue and build the full word it describes.
+2. Watch the thief strike: the vault takes its letters, and the survivor plate shows what remains.
+3. The survivor must be a real word matching its own clue — if it is not, the vault stays locked.
+4. Crack all ten vaults. Spend a hint only when the 30 points are worth less than the vault.
 
-> START — steals letter 1 → TART ✓ fits "a small pie"
-> letters 9 + speed 48 = 57 pts
+## Run
 
-- 10 vaults per run: first one letter is stolen, then two, then the
-  theft chains — steal one, then steal again from the survivor. The
-  clue judges the last survivor standing.
-- Every tile shows its letter value (Scrabble-style: K = 5, W = 4,
-  Q = 10…). Score: letter points of your word plus every survivor,
-  +2 per second left on the 30-second clock. Clean streaks multiply:
-  ×1.5, then ×2.
-- Fail any check — a non-word, a non-word survivor, or a survivor
-  that misses the clue — and you take a strike. Three strikes end
-  the run. Two skips per run.
-- Any word whose survivor fits the clue counts — the bank's solution
-  is a floor, not a cage. Words are checked against an embedded
-  English wordlist.
-
-Controls: tap tiles or type letters, **Enter** locks in, **S** skips,
-**Backspace** undoes a tile, **Esc** clears the word.
-
-## Run it
-
-Open `game/index.html` through any static file server, for example:
-
-```sh
-python3 -m http.server --directory game
-```
-
-Add `?seed=42` for a repeatable run, or `?shot=cover&seed=7` (also
-`howto`, `chain`, `end`) for the deterministic screenshot poses.
+Open `game/index.html` in a browser, or serve the folder with any static file server. The dossier generator `main.ts` renders the entry screenshots with `node --experimental-strip-types main.ts`.
