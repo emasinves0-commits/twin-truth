@@ -1,6 +1,0 @@
-[
-  { "name": "1-cover.jpg", "query": "?shot=feedback&seed=42" },
-  { "name": "2-howto.jpg", "query": "?shot=title&seed=42" },
-  { "name": "3-solved.jpg", "query": "?shot=solved&seed=42" },
-  { "name": "4-end.jpg", "query": "?shot=end&seed=42" }
-]
